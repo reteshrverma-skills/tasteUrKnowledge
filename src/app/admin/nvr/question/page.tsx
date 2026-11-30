@@ -7,6 +7,7 @@ import { sanitiseFigure } from "@/lib/nvr";
 import { presentOptions } from "@/app/dashboard/subject/TestReview";
 import { FigureScale, OptionFigure, StemFigure } from "@/components/NvrFigures";
 import { NvrIdSearch } from "../NvrIdSearch";
+import { AnswerGif } from "@/app/dashboard/subject/AnswerGif";
 import { QuestionEditor } from "./QuestionEditor";
 
 /**
@@ -29,6 +30,10 @@ export default async function AdminNvrQuestionPage({
   const q = valid
     ? await prisma.gsNvrQuestion.findFirst({ where: { id, programmeCode: programmeOf(session) }, select: questionSelect })
     : null;
+  // Whether it has an answer GIF, without loading the GIF itself.
+  const hasGif = q
+    ? (await prisma.gsNvrQuestion.count({ where: { id: q.id, ansGif: { not: null } } })) > 0
+    : false;
 
   return (
     <>
@@ -45,7 +50,7 @@ export default async function AdminNvrQuestionPage({
           {rawId ? `No Non-Verbal question with ID ${rawId}.` : "Enter a question ID above."}
         </div>
       ) : (
-        <QuestionCard q={q} />
+        <QuestionCard q={q} hasGif={hasGif} />
       )}
     </>
   );
@@ -79,7 +84,7 @@ type Question = NonNullable<
   Awaited<ReturnType<typeof prisma.gsNvrQuestion.findFirst<{ select: typeof questionSelect }>>>
 >;
 
-function QuestionCard({ q }: { q: Question }) {
+function QuestionCard({ q, hasGif }: { q: Question; hasGif: boolean }) {
   const stem = sanitiseFigure(q.stemFigure);
   const options = presentOptions({
     optionA: sanitiseFigure(q.optionA),
@@ -140,6 +145,11 @@ function QuestionCard({ q }: { q: Question }) {
       </div>
 
       <div className="text-sm text-ink-soft space-y-2 pt-4 border-t border-line">
+        {hasGif ? (
+          <AnswerGif src={`/api/admin/nvr/${String(q.id)}/gif`} />
+        ) : (
+          <p className="text-xs text-ink-faint">No answer GIF for this question.</p>
+        )}
         {q.ansExplain && (
           <p>
             <strong className="text-ink">Why {q.ansChoice}:</strong> {q.ansExplain}

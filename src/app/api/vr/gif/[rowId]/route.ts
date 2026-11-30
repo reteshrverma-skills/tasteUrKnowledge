@@ -1,18 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getSession } from "@/lib/auth";
-import { getBlob } from "@/lib/blob-storage";
-
-/** Azure container holding the question GIFs; ansGif is the blob name in it. */
-const GIF_CONTAINER = process.env.AZURE_STORAGE_GIF_CONTAINER || "grammar11";
-
-const TYPES: Record<string, string> = {
-  gif: "image/gif",
-  png: "image/png",
-  jpg: "image/jpeg",
-  jpeg: "image/jpeg",
-  webp: "image/webp",
-};
+import { answerGifResponse } from "@/lib/answer-gif";
 
 /**
  * The answer walk-through GIF for one Verbal Reasoning answer-sheet row.
@@ -38,33 +27,5 @@ export async function GET(
     where: { id: BigInt(id), studentId: BigInt(session.userId) },
     select: { question: { select: { ansGif: true } } },
   });
-  const value = row?.question?.ansGif?.trim();
-  if (!value) return NextResponse.json({ error: "Not found" }, { status: 404 });
-
-  const headers = {
-    // Private: it sits behind the student's session.
-    "Cache-Control": "private, max-age=3600",
-    "X-Content-Type-Options": "nosniff",
-  };
-
-  const dataUri = value.match(/^data:(image\/(?:gif|png|jpeg|webp));base64,([\s\S]+)$/);
-  if (dataUri) {
-    const bytes = Buffer.from(dataUri[2], "base64");
-    return new NextResponse(bytes, {
-      headers: { ...headers, "Content-Type": dataUri[1], "Content-Length": String(bytes.length) },
-    });
-  }
-
-  const type = TYPES[value.split(".").pop()?.toLowerCase() ?? ""];
-  if (!type || value.includes("..")) return NextResponse.json({ error: "Not found" }, { status: 404 });
-
-  try {
-    const blob = await getBlob(value, GIF_CONTAINER);
-    const bytes = Buffer.from(await blob.arrayBuffer());
-    return new NextResponse(bytes, {
-      headers: { ...headers, "Content-Type": type, "Content-Length": String(bytes.length) },
-    });
-  } catch {
-    return NextResponse.json({ error: "Not found" }, { status: 404 });
-  }
+  return answerGifResponse(row?.question?.ansGif);
 }

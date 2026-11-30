@@ -1,14 +1,15 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getSession } from "@/lib/auth";
+import { answerGifResponse } from "@/lib/answer-gif";
 
 /**
  * The answer walk-through GIF for one answer-sheet row, served as an image.
  *
  * Looked up by the tracker row the review page rendered and scoped to the
  * signed-in student, so a child only ever gets GIFs for questions they have
- * answered. Stored as a base64 data URI; sent as plain image bytes so the
- * review page never has to carry it.
+ * answered. Stored as an Azure blob path or a base64 data URI; sent as plain
+ * image bytes so the review page never has to carry it.
  */
 export async function GET(
   _request: NextRequest,
@@ -27,17 +28,5 @@ export async function GET(
     where: { id, studentId: session.userId },
     select: { question: { select: { ansGif: true } } },
   });
-  const match = row?.question?.ansGif?.match(/^data:(image\/(?:gif|png|jpeg|webp));base64,([\s\S]+)$/);
-  if (!match) return NextResponse.json({ error: "Not found" }, { status: 404 });
-
-  const bytes = Buffer.from(match[2], "base64");
-  return new NextResponse(bytes, {
-    headers: {
-      "Content-Type": match[1],
-      "Content-Length": String(bytes.length),
-      // Private: it sits behind the student's session.
-      "Cache-Control": "private, max-age=3600",
-      "X-Content-Type-Options": "nosniff",
-    },
-  });
+  return answerGifResponse(row?.question?.ansGif);
 }
