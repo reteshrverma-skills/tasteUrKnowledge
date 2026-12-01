@@ -53,11 +53,7 @@ export async function StudentTopBar() {
               <path d="M9 4h6v2.5H9zM9 5H6v15h12V5h-3M9 11h6M9 15h4" />
             </NavLink>
           )}
-          <NavLink
-            href={senior ? "/dashboard/progress" : "/dashboard#side"}
-            label="Progress"
-            match={senior ? "/dashboard/progress" : undefined}
-          >
+          <NavLink href="/dashboard/progress" label="Progress" match="/dashboard/progress">
             <path d="M4 20v-5M10 20v-9M16 20v-6M22 20V8" />
           </NavLink>
           {senior && (

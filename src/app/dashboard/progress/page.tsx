@@ -3,23 +3,32 @@ import { redirect } from "next/navigation";
 import { getSession } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { isSeniorStudent } from "@/lib/student-account";
+import { DEFAULT_PROGRAMME, programmeOf } from "@/lib/programme";
 import { canonicalCode, studentChoices, subjectsFor } from "@/lib/senior-subjects";
 import { scoreStyle } from "@/lib/level-style";
 import { loadSeniorHome } from "../SeniorHome";
 import { ProfileCard, WelcomeCard } from "../StudentHome";
+import { dailyProgress } from "./daily";
+import { DailyChart } from "./DailyChart";
 import { percent } from "../subjects/marks";
 
 /**
  * Progress.
  *
- * GCSE and A-Level only (Grammar School progress is on Home): each subject
- * chosen on My Profile with its exam board and a summary of the tests loaded
- * for it (testLoadALevel); "View details" opens the subject's tests.
+ * Grammar School: under the layout's profile banner, one panel per subject charting
+ * the last month day by day - questions attempted and questions right.
+ *
+ * GCSE and A-Level: each subject chosen on My Profile with its exam board and
+ * a summary of the tests loaded for it (testLoadALevel); "View details" opens
+ * the subject's tests.
  */
 export default async function ProgressPage() {
   const session = await getSession();
   if (!session) redirect("/login");
-  if (!isSeniorStudent(session)) redirect("/dashboard#side");
+  if (session.userType === "STUDENT" && programmeOf(session) === DEFAULT_PROGRAMME) {
+    return <GrammarProgress session={session} />;
+  }
+  if (!isSeniorStudent(session)) redirect("/dashboard");
 
   const [{ card, programmeName }, choices, tests] = await Promise.all([
     loadSeniorHome(session),
@@ -99,6 +108,21 @@ export default async function ProgressPage() {
             </article>
           ))}
         </section>
+      </main>
+    </div>
+  );
+}
+
+async function GrammarProgress({ session }: { session: NonNullable<Awaited<ReturnType<typeof getSession>>> }) {
+  const daily = await dailyProgress(session.userId);
+  return (
+    <div className="min-h-screen bg-ground">
+      <main className="max-w-[1200px] mx-auto px-4 sm:px-6 py-6 space-y-5">
+        <div className="grid gap-5 md:grid-cols-2">
+          {daily.map((d) => (
+            <DailyChart key={d.subject} subject={d.subject} points={d.points} />
+          ))}
+        </div>
       </main>
     </div>
   );

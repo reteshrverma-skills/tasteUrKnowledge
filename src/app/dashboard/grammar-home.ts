@@ -13,14 +13,20 @@ export interface ProfileCardData {
   name: string;
   subtitle: string;
   userId: string;
-  /** highlight: shown in red, for a figure that needs the student's attention. */
-  stats: { label: string; value: string; highlight?: boolean }[];
+  /**
+   * highlight: shown in red, for a figure that needs the student's attention.
+   * detail: a smaller line under the value.
+   */
+  stats: { label: string; value: string; detail?: string; highlight?: boolean }[];
 }
 
+/** Open focus topics, read once per request however many callers ask. */
+const focusFor = cache(openFocusTopics);
+
 /**
- * Everything the Grammar School home shows: the profile card, the subjects
- * with their counts, and the parent's focus topics. Shared with the subject
- * pages, which show the same profile card. cache() so one request reads it once.
+ * The Grammar School home's subjects with their counts, and the parent's
+ * focus topics. The profile banner is loadGrammarCard, rendered once by the
+ * dashboard layout. cache() so one request reads it once.
  */
 export const loadGrammarHome = cache(async (session: Session | null) => {
   // Counts only this programme's content.
@@ -28,22 +34,7 @@ export const loadGrammarHome = cache(async (session: Session | null) => {
 
   // Independent reads, so they go to the database together rather than
   // one after another.
-  const [
-    profile,
-    subjectRows,
-    compCounts,
-    mathsCount,
-    nvrCount,
-    vrCount,
-    focusTopics,
-    pupilSchool,
-  ] = await Promise.all([
-    session
-      ? prisma.userProfile.findUnique({
-          where: { id: session.userId },
-          select: { fName: true, mName: true, lName: true, profileName: true },
-        })
-      : null,
+  const [subjectRows, compCounts, mathsCount, nvrCount, vrCount, focusTopics] = await Promise.all([
     // Subjects come from the Subject table, but the four canonical ones are
     // always shown so a student never lands on an empty page.
     prisma.subject.findMany({
@@ -67,12 +58,9 @@ export const loadGrammarHome = cache(async (session: Session | null) => {
     prisma.gsVrQuestion.count({ where: { programmeCode: programme } }),
     // What a parent has asked this child to work on.
     session?.userType === "STUDENT"
-      ? openFocusTopics(session.userId)
+      ? focusFor(session.userId)
       : Promise.resolve([] as FocusTopic[]),
-    pupilSchoolFor(session),
   ]);
-
-  const studentName = profile ? displayName(profile) : "Student";
 
   const subjectNames = Array.from(
     new Set([...SUBJECT_ORDER, ...subjectRows.map((s) => s.name)])
@@ -97,30 +85,74 @@ export const loadGrammarHome = cache(async (session: Session | null) => {
     return { name, count, countsQuestions };
   });
 
-  const questionTotal = subjects
-    .filter((s) => s.countsQuestions)
-    .reduce((sum, s) => sum + s.count, 0);
-  const comprehensionTotal = subjects
-    .filter((s) => !s.countsQuestions)
-    .reduce((sum, s) => sum + s.count, 0);
-  const openCount = subjects.filter((s) => s.count > 0).length;
+  return { subjects, focusTopics };
+});
 
-  const card: ProfileCardData = {
+/**
+ * The Grammar School profile banner: name, school, and per subject the
+ * questions attempted and accuracy, plus open focus topics. Rendered by the
+ * dashboard layout, which does not re-render when moving between menus, so
+ * this is read on entering the dashboard rather than on every click.
+ */
+export const loadGrammarCard = cache(async (session: Session | null): Promise<ProfileCardData> => {
+  const student = session?.userType === "STUDENT";
+  const [profile, pupilSchool, focusTopics, answered] = await Promise.all([
+    session
+      ? prisma.userProfile.findUnique({
+          where: { id: session.userId },
+          select: { fName: true, mName: true, lName: true, profileName: true },
+        })
+      : null,
+    pupilSchoolFor(session),
+    student ? focusFor(session!.userId) : Promise.resolve([] as FocusTopic[]),
+    student ? answerCounts(session!.userId) : Promise.resolve(null),
+  ]);
+
+  const studentName = profile ? displayName(profile) : "Student";
+
+  return {
     name: pupilSchool?.person ?? studentName,
     subtitle: pupilSchool ? pupilSchool.schoolName : "Grammar School 11+ student",
     userId: profile?.profileName ?? session?.profileName ?? "",
     stats: [
-      { label: "Subjects open", value: `${openCount} of ${subjects.length}` },
-      { label: "Questions", value: questionTotal.toLocaleString() },
-      { label: "Comprehensions", value: comprehensionTotal.toLocaleString() },
+      // Per subject: questions answered and the share answered right.
+      ...SUBJECT_ORDER.map((name) => {
+        const { total, correct } = answered?.[name] ?? { total: 0, correct: 0 };
+        return total > 0
+          ? {
+              label: name,
+              value: `${Math.round((correct / total) * 100)}%`,
+              detail: `${total.toLocaleString()} attempted`,
+            }
+          : { label: name, value: "—", detail: "Not started" };
+      }),
       { label: "Focus topics", value: String(focusTopics.length), highlight: focusTopics.length > 0 },
     ],
   };
-
-  return {
-    card,
-    firstName: profile?.fName?.trim() || studentName,
-    subjects,
-    focusTopics,
-  };
 });
+
+/**
+ * Per subject, how many questions this student has answered and how many of
+ * those were right. Counted the same way as the parent's progress page:
+ * every answer-sheet row, skipped ones included.
+ */
+async function answerCounts(
+  studentId: number
+): Promise<Record<(typeof SUBJECT_ORDER)[number], { total: number; correct: number }>> {
+  const tally = (rows: { isAnsRight: boolean | null; _count: { _all: number } }[]) => ({
+    total: rows.reduce((n, r) => n + r._count._all, 0),
+    correct: rows.filter((r) => r.isAnsRight).reduce((n, r) => n + r._count._all, 0),
+  });
+  const [english, maths, vr, nvr] = await Promise.all([
+    prisma.testTrackerEnglish.groupBy({ by: ["isAnsRight"], where: { studentId }, _count: { _all: true } }),
+    prisma.testTrackerMath.groupBy({ by: ["isAnsRight"], where: { studentId }, _count: { _all: true } }),
+    prisma.testTrackerVr.groupBy({ by: ["isAnsRight"], where: { studentId }, _count: { _all: true } }),
+    prisma.testTrackerNvr.groupBy({ by: ["isAnsRight"], where: { studentId }, _count: { _all: true } }),
+  ]);
+  return {
+    English: tally(english),
+    Maths: tally(maths),
+    Verbal: tally(vr),
+    "Non-Verbal": tally(nvr),
+  };
+}

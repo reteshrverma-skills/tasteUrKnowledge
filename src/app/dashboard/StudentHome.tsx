@@ -83,6 +83,7 @@ export function ProfileCard({
               }`}
             >
               {stat.value}
+              {stat.detail && <span className="ml-1.5 text-xs font-normal text-ink-faint">{stat.detail}</span>}
             </dd>
           </div>
         ))}
@@ -110,7 +111,13 @@ export function ProfileBanner({ name, subtitle, userId, stats }: ProfileCardData
       </div>
       <dl
         className={`flex-1 grid grid-cols-2 gap-3 p-4 ${
-          stats.length === 3 ? "sm:grid-cols-3" : stats.length === 2 ? "sm:grid-cols-2" : "sm:grid-cols-4"
+          stats.length === 5
+            ? "sm:grid-cols-3 lg:grid-cols-5"
+            : stats.length === 3
+            ? "sm:grid-cols-3"
+            : stats.length === 2
+            ? "sm:grid-cols-2"
+            : "sm:grid-cols-4"
         }`}
       >
         {stats.map((stat) => (
@@ -124,6 +131,7 @@ export function ProfileBanner({ name, subtitle, userId, stats }: ProfileCardData
             <dd className={`mt-0.5 font-display text-xl font-semibold tabular ${stat.highlight ? "text-poor" : "text-brand"}`}>
               {stat.value}
             </dd>
+            {stat.detail && <dd className="text-xs text-ink-soft tabular">{stat.detail}</dd>}
           </div>
         ))}
       </dl>

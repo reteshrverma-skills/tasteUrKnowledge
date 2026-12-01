@@ -2,7 +2,6 @@ import { getSession } from "@/lib/auth";
 import { DEFAULT_PROGRAMME, programmeOf } from "@/lib/programme";
 import { SeniorHome } from "./SeniorHome";
 import { loadGrammarHome } from "./grammar-home";
-import { ProfileBanner } from "./StudentHome";
 import { GrammarSubjectColumns } from "./GrammarPanels";
 
 /**
@@ -21,14 +20,13 @@ export default async function DashboardPage() {
     return <SeniorHome session={session} />;
   }
 
-  const { card, focusTopics, subjects } = await loadGrammarHome(session);
+  const { focusTopics, subjects } = await loadGrammarHome(session);
 
-  // Stacked full width: profile, the subjects side by side, then each
-  // subject's focus topics underneath.
+  // Stacked full width under the layout's profile banner: the subjects side
+  // by side, then each subject's focus topics underneath.
   return (
     <div className="min-h-screen bg-ground">
       <main className="max-w-[1200px] mx-auto px-4 sm:px-6 py-6 space-y-5">
-        <ProfileBanner {...card} />
         <GrammarSubjectColumns subjects={subjects} focusTopics={focusTopics} />
       </main>
     </div>
