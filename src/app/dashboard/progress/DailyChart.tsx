@@ -25,7 +25,7 @@ function niceMax(v: number): number {
 }
 
 /**
- * One subject's last month: questions attempted and questions right per day,
+ * One subject's last month: questions attempted and questions correct per day,
  * as two lines on one count axis. Hovering shows that day's figures.
  */
 export function DailyChart({ subject, points }: { subject: string; points: DailyPoint[] }) {
@@ -67,7 +67,7 @@ export function DailyChart({ subject, points }: { subject: string; points: Daily
         </li>
         <li className="flex items-center gap-2">
           <span className="h-0.5 w-4 rounded" style={{ background: RIGHT }} aria-hidden />
-          Right <strong className="text-ink tabular">{totalRight.toLocaleString()}</strong>
+          Correct <strong className="text-ink tabular">{totalRight.toLocaleString()}</strong>
           {totalAttempted > 0 && (
             <span className="tabular">({Math.round((totalRight / totalAttempted) * 100)}%)</span>
           )}
@@ -79,7 +79,7 @@ export function DailyChart({ subject, points }: { subject: string; points: Daily
           viewBox={`0 0 ${W} ${H}`}
           className="block w-full h-auto touch-none select-none"
           role="img"
-          aria-label={`${subject}: ${totalAttempted} questions attempted and ${totalRight} right in the last ${points.length} days`}
+          aria-label={`${subject}: ${totalAttempted} questions attempted and ${totalRight} correct in the last ${points.length} days`}
           onPointerMove={onMove}
           onPointerDown={onMove}
           onPointerLeave={() => setHover(null)}
@@ -147,7 +147,7 @@ export function DailyChart({ subject, points }: { subject: string; points: Daily
               Attempted <strong className="text-ink">{h.attempted}</strong>
             </p>
             <p className="text-ink-soft tabular">
-              Right <strong className="text-ink">{h.right}</strong>
+              Correct <strong className="text-ink">{h.right}</strong>
             </p>
           </div>
         )}
@@ -165,7 +165,7 @@ export function DailyChart({ subject, points }: { subject: string; points: Daily
           <tr>
             <th>Day</th>
             <th>Attempted</th>
-            <th>Right</th>
+            <th>Correct</th>
           </tr>
         </thead>
         <tbody>

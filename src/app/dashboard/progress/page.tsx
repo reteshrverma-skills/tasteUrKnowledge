@@ -10,23 +10,32 @@ import { loadSeniorHome } from "../SeniorHome";
 import { ProfileCard, WelcomeCard } from "../StudentHome";
 import { dailyProgress } from "./daily";
 import { DailyChart } from "./DailyChart";
+import { mockResults } from "./mock-results";
+import { MockResults } from "./MockResults";
+import { ProgressTabs } from "./ProgressTabs";
 import { percent } from "../subjects/marks";
 
 /**
  * Progress.
  *
- * Grammar School: under the layout's profile banner, one panel per subject charting
+ * Grammar School: under the layout's profile banner, two tabs. Practice
+ * Progress has one panel per subject charting
  * the last month day by day - questions attempted and questions right.
  *
  * GCSE and A-Level: each subject chosen on My Profile with its exam board and
  * a summary of the tests loaded for it (testLoadALevel); "View details" opens
  * the subject's tests.
  */
-export default async function ProgressPage() {
+export default async function ProgressPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ tab?: string }>;
+}) {
   const session = await getSession();
   if (!session) redirect("/login");
   if (session.userType === "STUDENT" && programmeOf(session) === DEFAULT_PROGRAMME) {
-    return <GrammarProgress session={session} />;
+    const { tab } = await searchParams;
+    return <GrammarProgress session={session} tab={tab === "mock" ? "mock" : "practice"} />;
   }
   if (!isSeniorStudent(session)) redirect("/dashboard");
 
@@ -113,16 +122,28 @@ export default async function ProgressPage() {
   );
 }
 
-async function GrammarProgress({ session }: { session: NonNullable<Awaited<ReturnType<typeof getSession>>> }) {
-  const daily = await dailyProgress(session.userId);
+async function GrammarProgress({
+  session,
+  tab,
+}: {
+  session: NonNullable<Awaited<ReturnType<typeof getSession>>>;
+  tab: "practice" | "mock";
+}) {
+  const [daily, mocks] = await Promise.all([dailyProgress(session.userId), mockResults(session.userId)]);
   return (
     <div className="min-h-screen bg-ground">
-      <main className="max-w-[1200px] mx-auto px-4 sm:px-6 py-6 space-y-5">
-        <div className="grid gap-5 md:grid-cols-2">
-          {daily.map((d) => (
-            <DailyChart key={d.subject} subject={d.subject} points={d.points} />
-          ))}
-        </div>
+      <main className="max-w-[1200px] mx-auto px-4 sm:px-6 py-6">
+        <ProgressTabs
+          initial={tab}
+          practice={
+            <div className="grid gap-5 md:grid-cols-2">
+              {daily.map((d) => (
+                <DailyChart key={d.subject} subject={d.subject} points={d.points} />
+              ))}
+            </div>
+          }
+          mock={<MockResults results={mocks} />}
+        />
       </main>
     </div>
   );
