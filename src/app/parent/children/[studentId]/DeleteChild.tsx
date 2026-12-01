@@ -16,21 +16,27 @@ const OPTIONS: { mode: Mode; title: string; detail: string }[] = [
     mode: "keep-tests",
     title: "Delete profile, keep test data",
     detail:
-      "The child is removed from your account and can no longer log in, and their name and details are wiped. Their past test results are kept.",
+      "The profile is removed from the parent's account and can no longer log in, and the name and details are wiped. Past test results are kept.",
   },
 ];
 
 /**
- * The parent's way to remove a child. Two steps: pick how, then type the
- * child's login id - the same check the server makes - so one stray click
- * cannot delete anything.
+ * Removing a student, for a parent (their child) or an admin (any student).
+ * Two steps: pick how, then type the login id - the same check the server
+ * makes - so one stray click cannot delete anything.
  */
 export function DeleteChild({
   studentId,
   profileName,
+  endpoint = `/api/parent/children/${studentId}`,
+  doneHref = "/parent/children",
 }: {
   studentId: number;
   profileName: string;
+  /** Where the DELETE goes; the admin page points it at its own route. */
+  endpoint?: string;
+  /** Where to go once it is done. */
+  doneHref?: string;
 }) {
   const router = useRouter();
   const [mode, setMode] = useState<Mode | null>(null);
@@ -47,7 +53,7 @@ export function DeleteChild({
     setDeleting(true);
 
     try {
-      const response = await fetch(`/api/parent/children/${studentId}`, {
+      const response = await fetch(endpoint, {
         method: "DELETE",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ mode, confirm: confirm.trim() }),
@@ -56,7 +62,7 @@ export function DeleteChild({
         const body = await response.json().catch(() => ({}));
         throw new Error(body.error || "Could not delete the profile");
       }
-      router.push("/parent/children");
+      router.push(doneHref);
       router.refresh();
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not delete the profile");
@@ -68,7 +74,7 @@ export function DeleteChild({
     <div className="card p-5 sm:p-6 border border-poor/25">
       <h3 className="text-xl font-bold text-poor">Delete profile</h3>
       <p className="text-ink-soft text-sm mt-1">
-        Any active subscription for this child is cancelled first.
+        Any active subscription for this profile is cancelled first.
       </p>
 
       <div className="grid gap-3 sm:grid-cols-2 mt-4">

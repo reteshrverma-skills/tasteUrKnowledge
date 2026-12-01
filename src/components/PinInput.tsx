@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef } from "react";
+import { useEffect, useRef } from "react";
 
 /**
  * A 6-digit Pin typed into six boxes. Typing moves to the next box, Backspace
@@ -30,6 +30,14 @@ export function PinInput({
 }) {
   const boxes = useRef<(HTMLInputElement | null)[]>([]);
   const digits = Array.from({ length }, (_, i) => value[i] ?? "");
+  // How many digits are filled, updated the moment one is typed. Focus moves
+  // to the next box before the parent re-renders with the new value, so the
+  // `value` prop would still be one short and send focus straight back.
+  const filled = useRef(value.length);
+  // Kept in step when the parent changes the value itself (e.g. clears it).
+  useEffect(() => {
+    filled.current = value.length;
+  }, [value]);
 
   const focus = (i: number) => {
     const box = boxes.current[Math.max(0, Math.min(length - 1, i))];
@@ -48,7 +56,9 @@ export function PinInput({
       next[at++] = d;
     }
     // Keep the digits packed from the left: no gaps in the middle.
-    onChange(next.join("").slice(0, length));
+    const joined = next.join("").slice(0, length);
+    filled.current = joined.length;
+    onChange(joined);
     return at;
   };
 
@@ -71,7 +81,7 @@ export function PinInput({
           value={digit}
           onFocus={(e) => {
             // Always type into the first empty box, so digits stay in order.
-            const firstEmpty = value.length;
+            const firstEmpty = filled.current;
             if (i > firstEmpty) focus(firstEmpty);
             else e.target.select();
           }}
@@ -89,7 +99,9 @@ export function PinInput({
               e.preventDefault();
               const at = digit ? i : i - 1;
               if (at < 0) return;
-              onChange(value.slice(0, at) + value.slice(at + 1));
+              const rest = value.slice(0, at) + value.slice(at + 1);
+              filled.current = rest.length;
+              onChange(rest);
               focus(at);
             } else if (e.key === "ArrowLeft") {
               e.preventDefault();

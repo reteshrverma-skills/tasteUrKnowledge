@@ -1,22 +1,19 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { getSession } from "@/lib/auth";
-import { displayName } from "@/lib/english";
-import { listChildren, parentProfile } from "@/lib/parent";
 import { difficultyStyle } from "@/lib/student";
-import { formatDuration, timeSpentBySubject } from "@/lib/progress";
 import { recordSubscription, stripe, subscriptionFor } from "@/lib/billing";
 import { ChildProgress } from "./ChildProgress";
-import { HowItWorksSteps } from "./HowItWorks";
-import { ProfileCard, SidePanel, WelcomeCard } from "@/app/dashboard/StudentHome";
+import { childrenOf, timesFor } from "./parent-home";
 import billingConfig from "@/config/billing.json";
 
 /**
  * Where a parent lands after logging in.
  *
- * A parent's job here is their children, so the page is the Children list: who
- * they are, what year they are in and what is unlocked, with the way to add
- * another right there. Their own details sit behind Profile in the bar above.
+ * Laid out like the Grammar School student home: the profile banner across
+ * the top (from the layout), then the children full width - who they are,
+ * what year they are in, what is unlocked and their time spent - with the way
+ * to add another right there. Charts are under Progress in the bar above.
  */
 const BILLING_NOTICE: Record<string, { tone: string; text: string }> = {
   success: {
@@ -83,16 +80,14 @@ export default async function ParentDashboardPage({
   }
   const notice = billing ? BILLING_NOTICE[billing] : undefined;
 
-  const profile = await parentProfile(session.userId);
-  const parentName = profile ? displayName(profile) : "Parent";
-  const children = await listChildren(session.userId);
+  const children = await childrenOf(session.userId);
 
   // Each child's figures are fetched alongside the others rather than one
   // after another, so a parent with several children does not wait n times.
   const progress = await Promise.all(
     children.map(async (child) => {
       const [times, subscription] = await Promise.all([
-        timeSpentBySubject(child.studentId),
+        timesFor(child.studentId),
         subscriptionFor(child.studentId),
       ]);
       return { studentId: child.studentId, times, subscription };
@@ -100,49 +95,26 @@ export default async function ParentDashboardPage({
   );
   const progressById = new Map(progress.map((p) => [p.studentId, p]));
 
-  const weekSeconds = progress.reduce(
-    (sum, p) => sum + p.times.reduce((t, row) => t + row.weekSeconds, 0),
-    0
-  );
-  const allTimeSeconds = progress.reduce(
-    (sum, p) => sum + p.times.reduce((t, row) => t + row.allTimeSeconds, 0),
-    0
-  );
-  const firstName = profile?.fName?.trim() || parentName;
-
   return (
     <div className="min-h-screen bg-ground">
 
-      <main className="max-w-[1200px] mx-auto px-4 sm:px-6 py-6 grid gap-5 lg:grid-cols-[240px_minmax(0,1fr)_300px] items-start">
-        {/* Left: the parent's own card. */}
-        <ProfileCard
-          name={parentName}
-          subtitle="Parent account"
-          userId={profile?.profileName ?? session.profileName}
-          stats={[
-            { label: "Children", value: String(children.length) },
-            { label: "Practice this week", value: formatDuration(weekSeconds) },
-            { label: "Practice all time", value: formatDuration(allTimeSeconds) },
-          ]}
-        />
-
-        {/* Middle: the children. */}
+      <main className="max-w-[1200px] mx-auto px-4 sm:px-6 py-6 space-y-5">
+        {/* The children, full width under the layout's profile banner. */}
         <section className="space-y-4 min-w-0">
-          <WelcomeCard eyebrow="PARENT DASHBOARD" title={`Welcome, ${firstName}!`}>
-            {children.length === 0
-              ? "Add your first child to get started."
-              : `You are looking after ${children.length} ${
-                  children.length === 1 ? "child" : "children"
-                }. Here is how they are getting on.`}
-          </WelcomeCard>
-
           {notice && (
             <p className={`rounded-lg border px-4 py-3 text-sm ${notice.tone}`}>
               {notice.text}
             </p>
           )}
 
-          <h3 className="pt-1 text-sm font-semibold text-ink-soft">Your children</h3>
+          <div className="flex items-center justify-between gap-3">
+            <h2 className="font-display text-lg font-semibold text-ink">Your children</h2>
+            {children.length > 0 && (
+              <Link href="/parent/progress" className="text-sm font-medium text-brand hover:underline">
+                See progress
+              </Link>
+            )}
+          </div>
 
           {children.length === 0 ? (
             <div className="card p-10 text-center">
@@ -279,28 +251,6 @@ export default async function ParentDashboardPage({
           )}
         </section>
 
-        {/* Right: shortcuts and how it works. */}
-        <aside className="space-y-4 lg:sticky lg:top-20">
-          <SidePanel title="Quick links">
-            <ul className="mt-2 divide-y divide-line">
-              <li>
-                <Link href="/parent/children" className="block py-2.5 text-sm hover:text-brand transition">
-                  <span className="block font-semibold text-ink">Children Profile</span>
-                  <span className="block text-xs text-ink-faint">Add and update your children</span>
-                </Link>
-              </li>
-              <li>
-                <Link href="/parent/profile" className="block py-2.5 text-sm hover:text-brand transition">
-                  <span className="block font-semibold text-ink">My Profile</span>
-                  <span className="block text-xs text-ink-faint">Your own details</span>
-                </Link>
-              </li>
-            </ul>
-          </SidePanel>
-          <SidePanel title="How SIGQS works">
-            <HowItWorksSteps />
-          </SidePanel>
-        </aside>
       </main>
     </div>
   );

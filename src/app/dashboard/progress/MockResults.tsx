@@ -7,9 +7,10 @@ const pct = (a: number, b: number) => (b > 0 ? Math.round((a / b) * 100) : 0);
 
 /**
  * Mock test results on Progress: a line chart of the scores over time, then
- * each finished paper, newest first.
+ * each finished paper, newest first. `links` adds the student's own links to
+ * the Mock Test page and each paper's results; a parent's view leaves them out.
  */
-export function MockResults({ results }: { results: MockResult[] }) {
+export function MockResults({ results, links = true }: { results: MockResult[]; links?: boolean }) {
   const points: MockPoint[] = [...results].reverse().map((r) => ({
     name: r.name,
     date: r.completedAt.toLocaleDateString("en-GB", {
@@ -29,12 +30,14 @@ export function MockResults({ results }: { results: MockResult[] }) {
     <section className="card p-4 sm:p-5">
       <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
         <h3 className="font-semibold text-ink">Mock test results</h3>
-        <Link
-          href="/dashboard/mock-tests"
-          className="text-sm font-medium text-brand hover:underline"
-        >
-          All mock tests
-        </Link>
+        {links && (
+          <Link
+            href="/dashboard/mock-tests"
+            className="text-sm font-medium text-brand hover:underline"
+          >
+            All mock tests
+          </Link>
+        )}
       </div>
 
       {results.length === 0 ? (
@@ -83,12 +86,14 @@ export function MockResults({ results }: { results: MockResult[] }) {
                     ))}
                   </dl>
 
-                  <Link
-                    href={`/quiz/mock/${r.id}`}
-                    className="shrink-0 self-start md:self-center btn-quiet px-3.5 py-1.5 text-sm"
-                  >
-                    See results
-                  </Link>
+                  {links && (
+                    <Link
+                      href={`/quiz/mock/${r.id}`}
+                      className="shrink-0 self-start md:self-center btn-quiet px-3.5 py-1.5 text-sm"
+                    >
+                      See results
+                    </Link>
+                  )}
                 </li>
               );
             })}

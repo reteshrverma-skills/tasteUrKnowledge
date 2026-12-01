@@ -8,7 +8,7 @@ import { parentProfile } from "@/lib/parent";
 
 /**
  * The bar every parent screen shares, styled like the student top bar:
- * brand on the left; Home, Children, Profile, the parent's initial and Log out
+ * brand on the left; Home, Children, Progress, Profile, the parent's initial and Log out
  * on the right.
  *
  * Rendered once by the parent layout, so it stays in place (no flicker) while
@@ -34,6 +34,9 @@ export async function ParentNav() {
             <path d="M2.5 20a6.5 6.5 0 0 1 13 0" />
             <circle cx="16.5" cy="8.5" r="3" />
             <path d="M17 14a5.5 5.5 0 0 1 4.5 6" />
+          </NavLink>
+          <NavLink href="/parent/progress" label="Progress" match="/parent/progress">
+            <path d="M4 20v-5M10 20v-9M16 20v-6M22 20V8" />
           </NavLink>
           <NavLink href="/parent/profile" label="Profile" match="/parent/profile">
             <circle cx="12" cy="8" r="4" />
