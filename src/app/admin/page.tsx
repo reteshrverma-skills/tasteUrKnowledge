@@ -1,10 +1,14 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { getSession } from "@/lib/auth";
+import { programmeOf } from "@/lib/programme";
+import { openReportCounts } from "@/lib/reported-questions";
 import { ADMIN_MENU } from "@/components/ProfileMenu";
 import { SidePanel, WelcomeCard } from "@/app/dashboard/StudentHome";
 import { RefreshQuestionBank } from "./RefreshQuestionBank";
 import { loadAdminSide } from "./AdminCard";
+
+const REPORTED_HREF = "/admin/reported-questions";
 
 /**
  * Where an admin lands after logging in, laid out like the parent dashboard:
@@ -42,6 +46,13 @@ const TOOLS = [
     letter: "N",
     tone: "bg-navigator",
   },
+  {
+    href: REPORTED_HREF,
+    title: "Reported questions",
+    blurb: "Review the questions students reported as unclear",
+    letter: "R",
+    tone: "bg-poor",
+  },
 ];
 
 /** Account tools go in the side panel; the tiles above already cover content. */
@@ -55,9 +66,10 @@ export default async function AdminPage() {
   if (!session || session.userType !== "ADMIN") redirect("/login");
 
   // Shared with the left column, read once per request.
-  const side = await loadAdminSide();
+  const [side, reported] = await Promise.all([loadAdminSide(), openReportCounts(programmeOf(session))]);
   if (!side) redirect("/login");
   const { stats } = side;
+  const toReview = reported.maths + reported.vr + reported.nvr;
 
   return (
     // The layout draws the left column; this is the middle and right.
@@ -85,6 +97,9 @@ export default async function AdminPage() {
               <span className="min-w-0">
                 <span className="block font-display font-semibold text-ink group-hover:text-brand transition">
                   {tool.title}
+                  {tool.href === REPORTED_HREF && toReview > 0 && (
+                    <span className="chip ml-2 bg-poor-tint text-poor">{toReview} to review</span>
+                  )}
                 </span>
                 <span className="block text-sm text-ink-soft mt-0.5">{tool.blurb}</span>
               </span>

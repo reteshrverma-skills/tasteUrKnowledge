@@ -8,7 +8,7 @@ import { TopNavLink as NavLink } from "@/components/TopNavLink";
 
 /**
  * The student top bar, the same on every student screen: brand on the left;
- * Home, Mock Test (Grammar School) or Subjects (GCSE / A-Level), Progress, Load and My Profile (GCSE / A-Level students only), the
+ * Home, Mock Test (Grammar School) or Subjects (GCSE / A-Level), Progress, Review (Grammar School), Load and My Profile (GCSE / A-Level students only), the
  * student's initial and Log out on the right.
  * Admins (who may open student pages) also get a link back to /admin.
  *
@@ -56,6 +56,11 @@ export async function StudentTopBar() {
           <NavLink href="/dashboard/progress" label="Progress" match="/dashboard/progress">
             <path d="M4 20v-5M10 20v-9M16 20v-6M22 20V8" />
           </NavLink>
+          {!senior && (
+            <NavLink href="/dashboard/review" label="Review" match="/dashboard/review">
+              <path d="M6 21V4M6 4.5h12l-2.5 4 2.5 4H6" />
+            </NavLink>
+          )}
           {senior && (
             <NavLink href="/dashboard/load" label="Load" match="/dashboard/load">
               <path d="M12 15V4M7.5 8.5 12 4l4.5 4.5M4 15v4.5h16V15" />

@@ -510,58 +510,6 @@ export function EditTeacherForm({
   );
 }
 
-/** One teacher in the School Admin's list, with an Edit button that opens the form. */
-export function TeacherListItem({
-  teacher,
-  yearNames,
-  years,
-  editHref,
-  selected = false,
-}: {
-  teacher: TeacherDetails;
-  yearNames: string;
-  years: Option[];
-  /** Opens the edit form at this URL instead of inside the row. */
-  editHref?: string;
-  /** The row whose form is open, so it stands out in the list. */
-  selected?: boolean;
-}) {
-  const [editing, setEditing] = useState(false);
-  return (
-    <li className={`py-2.5 text-sm ${selected ? "bg-brand-tint -mx-3 px-3 rounded-lg" : ""}`}>
-      <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-1">
-        <span className="text-ink min-w-0 break-words">
-          {teacher.fName} {teacher.lName}
-          {!teacher.isActive && <span className="text-poor"> · inactive</span>}
-          <span className="text-ink-soft"> · {yearNames || "no year"}</span>
-        </span>
-        <span className="flex items-center gap-4 text-ink-soft min-w-0">
-          <span className="min-w-0 break-all">
-            {teacher.profileName}
-            {teacher.email && ` · ${teacher.email}`}
-          </span>
-          {editHref ? (
-            <Link href={editHref} scroll={false} className="font-medium text-brand hover:underline">
-              Edit
-            </Link>
-          ) : (
-            !editing && (
-              <button
-                type="button"
-                onClick={() => setEditing(true)}
-                className="font-medium text-brand hover:underline"
-              >
-                Edit
-              </button>
-            )
-          )}
-        </span>
-      </div>
-      {editing && <EditTeacherForm teacher={teacher} years={years} onDone={() => setEditing(false)} />}
-    </li>
-  );
-}
-
 export interface PupilDetails {
   studentId: number;
   fName: string;
