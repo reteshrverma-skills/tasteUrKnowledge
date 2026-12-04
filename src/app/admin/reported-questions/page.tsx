@@ -13,6 +13,8 @@ import {
 } from "@/lib/reported-questions";
 import { ReportedQuestionBody } from "@/components/ReportedQuestionBody";
 import { AnswerGif } from "@/app/dashboard/subject/AnswerGif";
+import { MAX_RESPONSE_LENGTH, reportEmailParts, reportEmailQuestion, reportEmailSubject } from "@/lib/report-email";
+import { EmailParent } from "./EmailParent";
 import { ReviewButton } from "./ReviewButton";
 
 function pageHref(subject: ReportSubject, reviewed: boolean) {
@@ -22,7 +24,8 @@ function pageHref(subject: ReportSubject, reviewed: boolean) {
 /**
  * Admin: the questions students reported as unclear from their answer sheets,
  * one subject at a time, latest first. Each shows the question with its answer
- * and explanation, and who reported it; Mark as reviewed takes it off the list.
+ * and explanation, and who reported it, with Email parent to send a response;
+ * Mark as reviewed takes it off the list.
  */
 export default async function ReportedQuestionsPage({
   searchParams,
@@ -127,12 +130,15 @@ function QuestionCard({
         <p className="font-semibold text-fair">
           ⚑ {q.reports.length} {q.reports.length === 1 ? "report" : "reports"}
         </p>
-        <ul className="mt-1 space-y-0.5 text-ink-soft">
+        <ul className="mt-1 space-y-1.5 text-ink-soft">
           {q.reports.map((r) => (
-            <li key={r.rowId}>
-              {r.student} · {r.chosen ? `chose ${r.chosen}` : "not answered"}
-              {r.at &&
-                ` · ${r.at.toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" })}`}
+            <li key={r.rowId} className="flex flex-wrap items-center gap-x-3">
+              <span>
+                {r.student} · {r.chosen ? `chose ${r.chosen}` : "not answered"}
+                {r.at &&
+                  ` · ${r.at.toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" })}`}
+              </span>
+              {!r.parent && <span className="text-ink-faint">No parent email</span>}
             </li>
           ))}
         </ul>
@@ -145,7 +151,25 @@ function QuestionCard({
             Change stage or answer
           </Link>
         )}
-        {subject === "nvr" && q.hasGif && <AnswerGif src={`/api/admin/nvr/${q.id}/gif`} />}
+        {q.hasGif && <AnswerGif src={`/api/admin/${subject}/${q.id}/gif`} />}
+        <div className="ml-auto flex flex-wrap items-center justify-end gap-3">
+          {q.reports.map(
+            (r) =>
+              r.parent && (
+                <EmailParent
+                  key={r.rowId}
+                  // With several reports, each button says whose parent it is for.
+                  label={q.reports.length > 1 ? `Email ${r.child}'s parent` : "Email parent"}
+                  subject={subject}
+                  rowId={r.rowId}
+                  parent={r.parent}
+                  mailSubject={reportEmailSubject(subject, q.id)}
+                  {...reportEmailParts(r.parent.name, r.child, reportEmailQuestion(subject, q, r.chosen))}
+                  maxLength={MAX_RESPONSE_LENGTH}
+                />
+              )
+          )}
+        </div>
       </div>
     </article>
   );

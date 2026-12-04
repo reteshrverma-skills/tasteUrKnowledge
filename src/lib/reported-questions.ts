@@ -1,6 +1,7 @@
 import { prisma } from "@/lib/prisma";
 import { displayName } from "@/lib/english";
 import { normaliseOption } from "@/lib/tracker";
+import { PARENT_CONTACT_SELECT, parentContact, type ParentContact } from "@/lib/parent-contact";
 
 /**
  * Questions students reported with "Answer not clear? Report it", for the
@@ -67,12 +68,21 @@ export interface QuestionContent {
   answer: string | null;
   explanation: string | null;
   whyWrong: { letter: string; text: string }[];
-  /** It has an animated walk-through of the answer (never for Maths). */
+  /** It has an animated walk-through of the answer. */
   hasGif: boolean;
 }
 
 export interface ReportedQuestion extends QuestionContent {
-  reports: { rowId: number; student: string; chosen: string | null; at: Date | null }[];
+  reports: {
+    rowId: number;
+    /** The student's name with their login id, then the name alone. */
+    student: string;
+    child: string;
+    chosen: string | null;
+    at: Date | null;
+    /** Who to email about it; null when no parent with an email is linked. */
+    parent: ParentContact | null;
+  }[];
 }
 
 const OPTIONS = { optionA: true, optionB: true, optionC: true, optionD: true, optionE: true } as const;
@@ -83,15 +93,21 @@ const COMMON = { id: true, topic: true, subTopic: true, stage: true, quest: true
 async function questionRows(subject: ReportSubject, ids: bigint[]) {
   const where = { id: { in: ids } };
   const noWhyWrong = { whyWrongA: null, whyWrongB: null, whyWrongC: null, whyWrongD: null, whyWrongE: null };
-  if (subject === "maths") {
-    const rows = await prisma.gsMathsQuestion.findMany({
-      where,
-      select: { ...COMMON, explanation: true, imageSvg: true },
-    });
-    return rows.map(({ imageSvg, ...q }) => ({ ...noWhyWrong, ...q, figure: imageSvg, hasGif: false }));
-  }
   // Which have an answer GIF is asked apart, so the GIFs are never loaded.
   const gifArgs = { where: { ...where, ansGif: { not: null } }, select: { id: true } } as const;
+  if (subject === "maths") {
+    const [rows, withGif] = await Promise.all([
+      prisma.gsMathsQuestion.findMany({ where, select: { ...COMMON, explanation: true, imageSvg: true } }),
+      prisma.gsMathsQuestion.findMany(gifArgs),
+    ]);
+    const gifIds = new Set(withGif.map((q) => q.id));
+    return rows.map(({ imageSvg, ...q }) => ({
+      ...noWhyWrong,
+      ...q,
+      figure: imageSvg,
+      hasGif: gifIds.has(q.id),
+    }));
+  }
   if (subject === "vr") {
     const [rows, withGif] = await Promise.all([
       prisma.gsVrQuestion.findMany({ where, select: { ...COMMON, ...WHY_WRONG, explanation: true } }),
@@ -143,6 +159,12 @@ function contentOf(q: Awaited<ReturnType<typeof questionRows>>[number]): Questio
   };
 }
 
+/** One question, or null when it is no longer in the bank. */
+export async function questionContent(subject: ReportSubject, id: bigint): Promise<QuestionContent | null> {
+  const [row] = await questionRows(subject, [id]);
+  return row ? contentOf(row) : null;
+}
+
 /** One page of reported questions, latest report first, with who reported each. */
 export async function reportedQuestions(
   subject: ReportSubject,
@@ -171,8 +193,10 @@ export async function reportedQuestions(
   const studentIds = [...new Set(reports.flatMap((r) => (r.studentId === null ? [] : [r.studentId])))];
   const students = await prisma.userProfile.findMany({
     where: { id: { in: studentIds } },
-    select: { id: true, fName: true, mName: true, lName: true, profileName: true },
+    select: { id: true, fName: true, mName: true, lName: true, profileName: true, ...PARENT_CONTACT_SELECT },
   });
+  const parentById = new Map(students.map((s) => [s.id, parentContact(s)]));
+  const childById = new Map(students.map((s) => [s.id, displayName(s)]));
   const nameById = new Map(students.map((s) => [s.id, `${displayName(s)} (@${s.profileName})`]));
   const rowById = new Map(rows.map((q) => [q.id, q]));
 
@@ -187,8 +211,10 @@ export async function reportedQuestions(
           .map((r) => ({
             rowId: Number(r.id),
             student: (r.studentId !== null && nameById.get(r.studentId)) || "Deleted student",
+            child: (r.studentId !== null && childById.get(r.studentId)) || "Student",
             chosen: normaliseOption(r.chosenOption),
             at: r.flaggedUnclearAt,
+            parent: (r.studentId !== null && parentById.get(r.studentId)) || null,
           })),
       },
     ];

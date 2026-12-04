@@ -16,6 +16,10 @@ export interface Mail {
   to: string;
   subject: string;
   text: string;
+  /** The same message as HTML, for mail apps that show it. */
+  html?: string;
+  /** The sender, when it must not depend on MAIL_FROM. */
+  from?: string;
 }
 
 const FROM = process.env.MAIL_FROM ?? "SIGQS <onboarding@resend.dev>";
@@ -56,10 +60,11 @@ async function deliver(mail: Mail): Promise<boolean> {
         "Content-Type": "application/json",
       },
       body: JSON.stringify({
-        from: FROM,
+        from: mail.from ?? FROM,
         to: [mail.to],
         subject: mail.subject,
         text: mail.text,
+        html: mail.html,
       }),
     });
 
@@ -73,6 +78,15 @@ async function deliver(mail: Mail): Promise<boolean> {
     console.error("Failed to send email:", error);
     return false;
   }
+}
+
+/** A message from the support team, always sent from support@sigqs.uk. */
+export async function sendSupportEmail(
+  to: string,
+  subject: string,
+  body: { text: string; html: string }
+): Promise<boolean> {
+  return deliver({ to, subject, ...body, from: "SIGQS Support <support@sigqs.uk>" });
 }
 
 /** The reset link email. Plain text, because that is all it needs to be. */

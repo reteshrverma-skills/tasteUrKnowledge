@@ -267,7 +267,7 @@ export async function recentMathsAttempts(
  * open someone else's test.
  */
 export async function mathsTestReview(testId: number, studentId: number) {
-  return prisma.testTrackerMathMain.findFirst({
+  const test = await prisma.testTrackerMathMain.findFirst({
     where: { id: testId, studentId },
     select: {
       id: true,
@@ -285,6 +285,7 @@ export async function mathsTestReview(testId: number, studentId: number) {
           chosenOption: true,
           correctOption: true,
           flaggedUnclear: true,
+          questionId: true,
           question: {
             select: {
               quest: true,
@@ -302,4 +303,17 @@ export async function mathsTestReview(testId: number, studentId: number) {
       },
     },
   });
+  if (!test) return null;
+
+  // Which of these questions have an answer GIF - asked separately so the
+  // GIFs themselves are never loaded here.
+  const withGif = await prisma.gsMathsQuestion.findMany({
+    where: { id: { in: test.questions.map((r) => r.questionId) }, ansGif: { not: null } },
+    select: { id: true },
+  });
+  const gifIds = new Set(withGif.map((q) => q.id));
+  return {
+    ...test,
+    questions: test.questions.map((r) => ({ ...r, hasGif: gifIds.has(r.questionId) })),
+  };
 }

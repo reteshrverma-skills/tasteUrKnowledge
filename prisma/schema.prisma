@@ -353,6 +353,10 @@ model GsMathsQuestion {
   /// 033). Executable markup is refused by the database and stripped again
   /// by sanitiseFigure before it is rendered.
   imageSvg    String?
+  /// An animated walk-through of the answer: a blob path in Azure (e.g.
+  /// "grammar11/maths/9.gif"). The review page streams it on demand from
+  /// /api/maths/gif/[rowId].
+  ansGif      String?
   /// Present in the database and declared here so a schema sync can never
   /// drop it. Nothing reads it - Maths is not scoped by year.
   yearName    String? @db.VarChar(255)

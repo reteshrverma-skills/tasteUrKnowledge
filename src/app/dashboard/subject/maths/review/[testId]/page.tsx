@@ -51,6 +51,7 @@ export default async function MathsTestReviewPage({
         isRight: row.isAnsRight,
         explanation: row.question.explanation,
         flagged: row.flaggedUnclear,
+        gifUrl: row.hasGif ? `/api/maths/gif/${row.id}` : null,
       }))}
     />
   );
