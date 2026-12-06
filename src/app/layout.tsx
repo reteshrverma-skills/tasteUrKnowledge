@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { Inter, Outfit } from "next/font/google";
+import { Inter, Lexend, Outfit } from "next/font/google";
 import "./globals.css";
 import { IdleLogout } from "@/components/IdleLogout";
 
@@ -11,7 +11,10 @@ import { IdleLogout } from "@/components/IdleLogout";
  * heading. Inter runs the body text, where the job is legibility at 14px and
  * figures that line up in a column.
  *
- * Both are self-hosted at build time by next/font, so no request ever leaves
+ * Lexend sets the question a child reads in a quiz: it was designed for
+ * reading fluency, with open letter shapes and generous spacing.
+ *
+ * All are self-hosted at build time by next/font, so no request ever leaves
  * for Google and no visitor IP reaches them.
  */
 const inter = Inter({
@@ -24,6 +27,12 @@ const outfit = Outfit({
   variable: "--font-outfit",
   subsets: ["latin"],
   weight: ["500", "600", "700"],
+  display: "swap",
+});
+
+const lexend = Lexend({
+  variable: "--font-lexend",
+  subsets: ["latin"],
   display: "swap",
 });
 
@@ -41,7 +50,7 @@ export default function RootLayout({
   return (
     <html
       lang="en"
-      className={`${inter.variable} ${outfit.variable} h-full antialiased`}
+      className={`${inter.variable} ${outfit.variable} ${lexend.variable} h-full antialiased`}
     >
       <body className="min-h-full flex flex-col">
         {children}

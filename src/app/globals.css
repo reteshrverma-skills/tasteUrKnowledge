@@ -66,6 +66,7 @@
 
   --font-display: var(--font-outfit), ui-sans-serif, system-ui, sans-serif;
   --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+  --font-reading: var(--font-lexend), ui-sans-serif, system-ui, sans-serif;
 }
 
 @layer base {
@@ -223,5 +224,19 @@
   .chip-lg {
     padding: 0.3rem 0.75rem;
     font-size: 0.8125rem;
+  }
+
+  /* The question a child reads in a quiz (ages 7-10): a reading face, a size
+     that does not need squinting, medium rather than heavy weight, and room
+     between lines and letters. Overrides the heading face and tracking. */
+  .question-text {
+    font-family: var(--font-reading);
+    font-size: 1.25rem;
+    font-weight: 500;
+    line-height: 1.6;
+    letter-spacing: 0.01em;
+    word-spacing: 0.04em;
+    text-wrap: pretty;
+    color: var(--color-ink);
   }
 }

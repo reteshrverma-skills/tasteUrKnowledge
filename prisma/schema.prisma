@@ -109,6 +109,10 @@ model UserProfile {
   /// A-Level test papers loaded for this STUDENT (migration 047).
   aLevelTests      TestLoadALevel[]
   papers           StudentPaper[]
+  /// Bank questions this ADMIN marked reviewed (migration 064).
+  reviewedMaths    GsMathsQuestion[]        @relation("MathsAdminReview")
+  reviewedVr       GsVrQuestion[]           @relation("VrAdminReview")
+  reviewedNvr      GsNvrQuestion[]          @relation("NvrAdminReview")
 
   /// Grammar School, GCSE or A-Level (migration 032). Every student query
   /// filters on it, so a child only ever sees their own programme's content.
@@ -361,6 +365,12 @@ model GsMathsQuestion {
   /// drop it. Nothing reads it - Maths is not scoped by year.
   yearName    String? @db.VarChar(255)
 
+  /// Admin review on /admin/review (migration 064): when, and by which admin.
+  /// Both null until reviewed, and again once a review is undone.
+  adminReviewedAt DateTime?    @db.Timestamptz(3)
+  adminReviewedBy BigInt?
+  adminReviewer   UserProfile? @relation("MathsAdminReview", fields: [adminReviewedBy], references: [id], onDelete: SetNull)
+
   trackerRows TestTrackerMath[]
 
   /// Grammar School, GCSE or A-Level (migration 032). Every student query
@@ -423,6 +433,12 @@ model GsNvrQuestion {
   /// Where the figure came from; keeps the bank clear of third-party material.
   assetOrigin String   @default("original-generated")
   createdAt   DateTime @default(now()) @db.Timestamptz(3)
+
+  /// Admin review on /admin/review (migration 064): when, and by which admin.
+  /// Both null until reviewed, and again once a review is undone.
+  adminReviewedAt DateTime?    @db.Timestamptz(3)
+  adminReviewedBy BigInt?
+  adminReviewer   UserProfile? @relation("NvrAdminReview", fields: [adminReviewedBy], references: [id], onDelete: SetNull)
 
   trackerRows TestTrackerNvr[]
 
@@ -673,6 +689,12 @@ model GsVrQuestion {
   /// URI. Large, so never select it with a list of questions - the review
   /// page streams it on demand from /api/vr/gif/[rowId].
   ansGif      String?
+
+  /// Admin review on /admin/review (migration 064): when, and by which admin.
+  /// Both null until reviewed, and again once a review is undone.
+  adminReviewedAt DateTime?    @db.Timestamptz(3)
+  adminReviewedBy BigInt?
+  adminReviewer   UserProfile? @relation("VrAdminReview", fields: [adminReviewedBy], references: [id], onDelete: SetNull)
 
   trackerRows TestTrackerVr[]
 

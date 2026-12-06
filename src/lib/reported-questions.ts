@@ -159,6 +159,15 @@ function contentOf(q: Awaited<ReturnType<typeof questionRows>>[number]): Questio
   };
 }
 
+/** These questions as the pages show them, in the order of `ids`; missing ones are left out. */
+export async function questionContents(subject: ReportSubject, ids: bigint[]): Promise<QuestionContent[]> {
+  const byId = new Map((await questionRows(subject, ids)).map((q) => [q.id, q]));
+  return ids.flatMap((id) => {
+    const q = byId.get(id);
+    return q ? [contentOf(q)] : [];
+  });
+}
+
 /** One question, or null when it is no longer in the bank. */
 export async function questionContent(subject: ReportSubject, id: bigint): Promise<QuestionContent | null> {
   const [row] = await questionRows(subject, [id]);

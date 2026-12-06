@@ -402,7 +402,7 @@ function MathsQuiz() {
                 so a long question is never clipped. */}
             <div className="px-5 py-6 min-h-[55vh] flex flex-col">
               <div className="my-auto w-full">
-                <h3 className="font-display text-[17px] font-semibold text-ink mb-4 leading-snug">
+                <h3 className="question-text mb-5">
                   {currentQuestion.quest}
                 </h3>
 

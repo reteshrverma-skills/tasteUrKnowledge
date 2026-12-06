@@ -20,8 +20,8 @@ export function axisTicks(max: number): number[] {
 
 /**
  * One measure month by month, as columns. Hover or focus on a column shows its
- * figure, and only the latest and the busiest month are labelled on the chart;
- * "Show figures" lists every month.
+ * figure, every month with any is labelled on the chart, and "Show figures"
+ * lists every month.
  */
 export function MonthlyBarChart({
   title,
@@ -37,7 +37,6 @@ export function MonthlyBarChart({
   const max = Math.max(...months.map((m) => m.count));
   const ticks = axisTicks(max);
   const top = ticks[ticks.length - 1];
-  const peakIndex = months.findIndex((m) => m.count === max);
   const lastIndex = months.length - 1;
   const heightOf = (value: number) => (value / top) * PLOT_HEIGHT;
 
@@ -90,7 +89,7 @@ export function MonthlyBarChart({
                     className="relative w-full max-w-6 rounded-t bg-brand group-hover:bg-brand-hover group-focus:bg-brand-hover"
                     style={{ height: m.count > 0 ? Math.max(heightOf(m.count), 3) : 0 }}
                   >
-                    {m.count > 0 && (i === lastIndex || i === peakIndex) && (
+                    {m.count > 0 && (
                       <span className="absolute bottom-full left-1/2 -translate-x-1/2 mb-0.5 text-xs font-semibold text-ink tabular">
                         {num(m.count)}
                       </span>
@@ -129,7 +128,9 @@ export function MonthlyBarChart({
           <thead>
             <tr className="text-left text-xs text-ink-faint">
               <th scope="col" className="font-medium py-1">Month</th>
-              <th scope="col" className="font-medium py-1 text-right">New</th>
+              <th scope="col" className="font-medium py-1 text-right">
+                {unit.charAt(0).toUpperCase() + unit.slice(1)}
+              </th>
             </tr>
           </thead>
           <tbody className="divide-y divide-line">

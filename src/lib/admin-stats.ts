@@ -1,4 +1,26 @@
+import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
+
+/**
+ * Every stretch of practice: (started, secs, studentId). The same measure as
+ * the parent dashboard: seconds on each question, plus English passage
+ * reading. VR's start time has no zone; it is written as UTC.
+ */
+const PRACTICE_ROWS = Prisma.sql`
+              SELECT m."testStartTime" AS started, q."timeSpentOnQuestion" AS secs, m."studentId"
+                FROM "testTrackerEnglish" q JOIN "testTrackerEnglishMain" m ON m."id" = q."testId"
+              UNION ALL
+              SELECT m."testStartTime", m."passageReadSeconds", m."studentId"
+                FROM "testTrackerEnglishMain" m
+              UNION ALL
+              SELECT m."testStartTime", q."timeSpentOnQuestion", m."studentId"
+                FROM "testTrackerMath" q JOIN "testTrackerMathMain" m ON m."id" = q."testId"
+              UNION ALL
+              SELECT m."testStartTime" AT TIME ZONE 'UTC', q."timeSpentOnQuestion", m."studentId"
+                FROM "testTrackerVR" q JOIN "testTrackerVRMain" m ON m."id" = q."testId"
+              UNION ALL
+              SELECT m."testStartTime", q."timeSpentOnQuestion", m."studentId"
+                FROM "testTrackerNvr" q JOIN "testTrackerNvrMain" m ON m."id" = q."testId"`;
 
 /**
  * Figures for the Product Director's statistics page (/director): accounts
@@ -95,30 +117,14 @@ export async function adminStats(): Promise<AdminStats> {
         JOIN "userProfile" u ON u."id" = s."userId"
        WHERE u."userType" = 'STUDENT'
          AND s."loginAt" >= ${from}`,
-    // Practice time, the same measure as the parent dashboard: seconds on each
-    // question, plus English passage reading. Students only, so admins trying
-    // a quiz do not count. VR's start time has no zone; it is written as UTC.
+    // Practice time (PRACTICE_ROWS). Students only, so admins trying a quiz
+    // do not count.
     prisma.$queryRaw<PracticeSeconds[]>`
       SELECT COALESCE(SUM(t.secs) FILTER (WHERE t.started >= ${today}), 0) AS today,
              COALESCE(SUM(t.secs) FILTER (WHERE t.started >= ${week}),  0) AS week,
              COALESCE(SUM(t.secs) FILTER (WHERE t.started >= ${month}), 0) AS month,
              COALESCE(SUM(t.secs), 0)                                     AS alltime
-        FROM (
-              SELECT m."testStartTime" AS started, q."timeSpentOnQuestion" AS secs, m."studentId"
-                FROM "testTrackerEnglish" q JOIN "testTrackerEnglishMain" m ON m."id" = q."testId"
-              UNION ALL
-              SELECT m."testStartTime", m."passageReadSeconds", m."studentId"
-                FROM "testTrackerEnglishMain" m
-              UNION ALL
-              SELECT m."testStartTime", q."timeSpentOnQuestion", m."studentId"
-                FROM "testTrackerMath" q JOIN "testTrackerMathMain" m ON m."id" = q."testId"
-              UNION ALL
-              SELECT m."testStartTime" AT TIME ZONE 'UTC', q."timeSpentOnQuestion", m."studentId"
-                FROM "testTrackerVR" q JOIN "testTrackerVRMain" m ON m."id" = q."testId"
-              UNION ALL
-              SELECT m."testStartTime", q."timeSpentOnQuestion", m."studentId"
-                FROM "testTrackerNvr" q JOIN "testTrackerNvrMain" m ON m."id" = q."testId"
-             ) t
+        FROM (${PRACTICE_ROWS}) t
         JOIN "userProfile" u ON u."id" = t."studentId"
        WHERE u."userType" = 'STUDENT'`,
   ]);
@@ -214,22 +220,7 @@ export async function countryStats(): Promise<CountryStats[]> {
       SELECT u."countryCode" AS code,
              COALESCE(SUM(t.secs) FILTER (WHERE t.started >= ${month}), 0) AS secs_month,
              COALESCE(SUM(t.secs), 0) AS secs_alltime
-        FROM (
-              SELECT m."testStartTime" AS started, q."timeSpentOnQuestion" AS secs, m."studentId"
-                FROM "testTrackerEnglish" q JOIN "testTrackerEnglishMain" m ON m."id" = q."testId"
-              UNION ALL
-              SELECT m."testStartTime", m."passageReadSeconds", m."studentId"
-                FROM "testTrackerEnglishMain" m
-              UNION ALL
-              SELECT m."testStartTime", q."timeSpentOnQuestion", m."studentId"
-                FROM "testTrackerMath" q JOIN "testTrackerMathMain" m ON m."id" = q."testId"
-              UNION ALL
-              SELECT m."testStartTime" AT TIME ZONE 'UTC', q."timeSpentOnQuestion", m."studentId"
-                FROM "testTrackerVR" q JOIN "testTrackerVRMain" m ON m."id" = q."testId"
-              UNION ALL
-              SELECT m."testStartTime", q."timeSpentOnQuestion", m."studentId"
-                FROM "testTrackerNvr" q JOIN "testTrackerNvrMain" m ON m."id" = q."testId"
-             ) t
+        FROM (${PRACTICE_ROWS}) t
         JOIN "userProfile" u ON u."id" = t."studentId"
        WHERE u."userType" = 'STUDENT'
        GROUP BY u."countryCode"
@@ -360,4 +351,27 @@ export async function monthlyRegistrations(now = new Date()): Promise<MonthlyReg
     parents: fillMonths(months, accounts.filter((r) => r.userType === "PARENT")),
     schools: fillMonths(months, schools),
   };
+}
+
+/**
+ * Minutes all students practised in each of the last 12 UK calendar months
+ * (PRACTICE_ROWS, students only, as in the figures above).
+ */
+export async function monthlyPracticeMinutes(now = new Date()): Promise<MonthCount[]> {
+  const months = recentMonths(now);
+  const [firstYear, firstMonth] = months[0].key.split("-").map(Number);
+  const from = ukMidnight(firstYear, firstMonth, 1);
+
+  const rows = await prisma.$queryRaw<{ month: string; secs: unknown }[]>`
+    SELECT to_char(t.started AT TIME ZONE ${TZ}, 'YYYY-MM') AS month,
+           COALESCE(SUM(t.secs), 0) AS secs
+      FROM (${PRACTICE_ROWS}) t
+      JOIN "userProfile" u ON u."id" = t."studentId"
+     WHERE u."userType" = 'STUDENT' AND t.started >= ${from}
+     GROUP BY 1`;
+
+  return fillMonths(
+    months,
+    rows.map((r) => ({ month: r.month, count: Math.round((Number(r.secs) || 0) / 60) }))
+  );
 }

@@ -351,7 +351,7 @@ export function NvrQuiz() {
           />
         </div>
 
-        <p className="font-display text-[17px] font-semibold text-ink leading-snug mb-4">
+        <p className="question-text mb-5">
           {question.quest}
         </p>
 

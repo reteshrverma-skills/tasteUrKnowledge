@@ -499,7 +499,7 @@ export default function QuizPage() {
                     </span>
                   )}
 
-                  <h3 className="font-display text-[17px] font-semibold text-ink mb-4 leading-snug">
+                  <h3 className="question-text mb-5">
                     {currentQuestion.quest}
                   </h3>
 

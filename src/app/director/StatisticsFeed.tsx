@@ -1,4 +1,4 @@
-import { countryStats } from "@/lib/admin-stats";
+import { countryStats, monthlyPracticeMinutes } from "@/lib/admin-stats";
 import { displayName } from "@/lib/english";
 import { loadAdminSide } from "@/app/admin/AdminCard";
 import { StatsPanel } from "@/components/StatsPanel";
@@ -8,12 +8,16 @@ import { WelcomeCard } from "@/app/dashboard/StudentHome";
 
 /**
  * The statistics themselves: greeting, practice at a glance beside the
- * by-country list, and new registrations month by month. Shown at /director
+ * by-country list, new students and practice time month by month. Shown at /director
  * for product directors and at /admin/statistics for admins, where the admin
  * layout supplies the left column.
  */
 export async function StatisticsFeed() {
-  const [side, byCountry] = await Promise.all([loadAdminSide(), countryStats()]);
+  const [side, byCountry, practice] = await Promise.all([
+    loadAdminSide(),
+    countryStats(),
+    monthlyPracticeMinutes(),
+  ]);
   if (!side) return null;
   const { session, stats, registrations, profile } = side;
   const name = profile ? displayName(profile) : session.profileName;
@@ -31,9 +35,9 @@ export async function StatisticsFeed() {
         <CountryStatsTable rows={byCountry} />
       </div>
 
-      <h3 className="pt-1 text-sm font-semibold text-ink-soft">New registrations, month by month</h3>
+      <h3 className="pt-1 text-sm font-semibold text-ink-soft">Month by month</h3>
       <MonthlyBarChart title="New students" unit="student accounts" months={registrations.students} />
-      <MonthlyBarChart title="New schools / academies" unit="schools" months={registrations.schools} />
+      <MonthlyBarChart title="Practice time, all students" unit="minutes" months={practice} />
     </>
   );
 }
