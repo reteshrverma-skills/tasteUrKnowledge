@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { endAllSessions, getSessionOrThrow, hashPassword } from "@/lib/auth";
 import { displayName } from "@/lib/english";
-import { passwordProblem } from "@/lib/parent";
+import { normaliseProfileName, passwordProblem } from "@/lib/parent";
 import type { UserType } from "@/lib/auth";
 
 /**
@@ -110,5 +110,84 @@ export async function resetAccountPassword(
       { error: "Internal server error" },
       { status: 500 }
     );
+  }
+}
+
+/**
+ * Creates a login of one role (name, login ID, password), for the admin
+ * pages that make Product Director and admin accounts. As with password
+ * resets, each endpoint pins the role; it is never read from the request.
+ * `programme`, when given, is the one the account belongs to.
+ */
+export async function createAccount(
+  request: NextRequest,
+  role: Extract<UserType, "ADMIN" | "PRODUCT_DIRECTOR">,
+  programme?: string
+): Promise<NextResponse> {
+  try {
+    await requireAdmin();
+
+    const body = await request.json().catch(() => ({}));
+    const text = (value: unknown) =>
+      typeof value === "string" && value.trim() ? value.trim().slice(0, 100) : null;
+    const fName = text(body.fName);
+    const lName = text(body.lName);
+    if (!fName || !lName) {
+      return NextResponse.json(
+        { error: "First name and last name are required" },
+        { status: 400 }
+      );
+    }
+
+    const loginId = normaliseProfileName(body.profileName);
+    if (!loginId) {
+      return NextResponse.json(
+        {
+          error:
+            "Login ID must be 3-30 characters, using letters, numbers, dot, dash or underscore",
+        },
+        { status: 400 }
+      );
+    }
+
+    const problem = passwordProblem(body.password, body.confirmPassword);
+    if (problem) {
+      return NextResponse.json({ error: problem }, { status: 400 });
+    }
+
+    const taken = await prisma.userProfile.findUnique({
+      where: { profileName: loginId },
+      select: { id: true },
+    });
+    if (taken) {
+      return NextResponse.json(
+        { error: "That login ID is already taken" },
+        { status: 400 }
+      );
+    }
+
+    const created = await prisma.userProfile.create({
+      data: {
+        fName,
+        lName,
+        profileName: loginId,
+        profilePassword: await hashPassword(body.password),
+        userType: role,
+        isActive: true,
+        ...(programme ? { programmeCode: programme } : {}),
+      },
+      select: { profileName: true },
+    });
+
+    return NextResponse.json({ profileName: created.profileName }, { status: 201 });
+  } catch (error) {
+    if (error instanceof Error && error.message === "Unauthorized") {
+      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    }
+    if (error instanceof Error && error.message === "Forbidden") {
+      return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+    }
+    console.error(`Create ${role} account error:`, error);
+    return NextResponse.json({ error: "Internal server error" }, { status: 500 });
   }
 }

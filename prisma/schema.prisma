@@ -367,9 +367,11 @@ model GsMathsQuestion {
 
   /// Admin review on /admin/review (migration 064): when, and by which admin.
   /// Both null until reviewed, and again once a review is undone.
-  adminReviewedAt DateTime?    @db.Timestamptz(3)
-  adminReviewedBy BigInt?
-  adminReviewer   UserProfile? @relation("MathsAdminReview", fields: [adminReviewedBy], references: [id], onDelete: SetNull)
+  adminReviewedAt   DateTime?    @db.Timestamptz(3)
+  adminReviewedBy   BigInt?
+  adminReviewer     UserProfile? @relation("MathsAdminReview", fields: [adminReviewedBy], references: [id], onDelete: SetNull)
+  /// Why the admin rejected it (migration 066); null when approved or not reviewed.
+  adminRejectReason String?
 
   trackerRows TestTrackerMath[]
 
@@ -436,9 +438,11 @@ model GsNvrQuestion {
 
   /// Admin review on /admin/review (migration 064): when, and by which admin.
   /// Both null until reviewed, and again once a review is undone.
-  adminReviewedAt DateTime?    @db.Timestamptz(3)
-  adminReviewedBy BigInt?
-  adminReviewer   UserProfile? @relation("NvrAdminReview", fields: [adminReviewedBy], references: [id], onDelete: SetNull)
+  adminReviewedAt   DateTime?    @db.Timestamptz(3)
+  adminReviewedBy   BigInt?
+  adminReviewer     UserProfile? @relation("NvrAdminReview", fields: [adminReviewedBy], references: [id], onDelete: SetNull)
+  /// Why the admin rejected it (migration 066); null when approved or not reviewed.
+  adminRejectReason String?
 
   trackerRows TestTrackerNvr[]
 
@@ -692,9 +696,11 @@ model GsVrQuestion {
 
   /// Admin review on /admin/review (migration 064): when, and by which admin.
   /// Both null until reviewed, and again once a review is undone.
-  adminReviewedAt DateTime?    @db.Timestamptz(3)
-  adminReviewedBy BigInt?
-  adminReviewer   UserProfile? @relation("VrAdminReview", fields: [adminReviewedBy], references: [id], onDelete: SetNull)
+  adminReviewedAt   DateTime?    @db.Timestamptz(3)
+  adminReviewedBy   BigInt?
+  adminReviewer     UserProfile? @relation("VrAdminReview", fields: [adminReviewedBy], references: [id], onDelete: SetNull)
+  /// Why the admin rejected it (migration 066); null when approved or not reviewed.
+  adminRejectReason String?
 
   trackerRows TestTrackerVr[]
 

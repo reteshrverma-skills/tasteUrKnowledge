@@ -14,8 +14,19 @@ const EMPTY = {
   confirmPassword: "",
 };
 
-/** Creates a Product Director login: statistics only, nothing else. */
-export function CreateDirectorForm() {
+/**
+ * Creates a login: by default a Product Director (statistics only, nothing
+ * else); the admin accounts page passes its own endpoint and wording.
+ */
+export function CreateDirectorForm({
+  endpoint = "/api/admin/director-accounts",
+  button = "Create Product Director",
+  createdNote = "They log in on the normal login page and land on the statistics.",
+}: {
+  endpoint?: string;
+  button?: string;
+  createdNote?: string;
+} = {}) {
   const router = useRouter();
   const [form, setForm] = useState(EMPTY);
   const [error, setError] = useState("");
@@ -32,7 +43,7 @@ export function CreateDirectorForm() {
     setError("");
     setSaving(true);
     try {
-      const response = await fetch("/api/admin/director-accounts", {
+      const response = await fetch(endpoint, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(form),
@@ -80,12 +91,12 @@ export function CreateDirectorForm() {
       {error && <p className="text-sm text-poor" role="alert">{error}</p>}
       {created && (
         <p className="text-sm text-good font-semibold" role="status">
-          ✓ Created “{created}”. They log in on the normal login page and land on the statistics.
+          ✓ Created “{created}”. {createdNote}
         </p>
       )}
 
       <button type="submit" disabled={saving} className="btn-primary px-6 py-2.5 disabled:opacity-50">
-        {saving ? "Creating…" : "Create Product Director"}
+        {saving ? "Creating…" : button}
       </button>
     </form>
   );

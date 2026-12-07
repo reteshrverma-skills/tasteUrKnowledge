@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { getBlob } from "@/lib/blob-storage";
 
 /** Azure container holding the question GIFs; ansGif is the blob name in it. */
-const GIF_CONTAINER = process.env.AZURE_STORAGE_GIF_CONTAINER || "grammar11";
+export const GIF_CONTAINER = process.env.AZURE_STORAGE_GIF_CONTAINER || "grammar11";
 
 const TYPES: Record<string, string> = {
   gif: "image/gif",

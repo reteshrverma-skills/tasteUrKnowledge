@@ -1,55 +1,67 @@
 import { prisma } from "@/lib/prisma";
 import { displayName } from "@/lib/english";
 import { sortDifficulties } from "@/lib/student";
+import type { ReviewStatus } from "@/lib/review-status";
 import { questionContents, type QuestionContent, type ReportSubject } from "@/lib/reported-questions";
 
 /**
  * Admin review of the question banks (/admin/review): an admin goes through
  * the Maths, Verbal and Non-Verbal questions of their programme and marks each
- * one reviewed. The question row keeps when and by which admin
- * (adminReviewedAt / adminReviewedBy, migration 064); undoing clears both.
+ * one approved or rejected, with a reason. The question row keeps when and by
+ * which admin (adminReviewedAt / adminReviewedBy, migration 064) and, for a
+ * rejection, why (adminRejectReason, migration 066). Undoing clears all three.
  */
+
+export { MAX_REJECT_REASON, REVIEW_STATUSES, reviewStatusFrom, type ReviewStatus } from "@/lib/review-status";
 
 /** Questions shown on one page. */
 export const REVIEW_PAGE_SIZE = 20;
 
 export interface ReviewFilter {
-  reviewed: boolean;
+  status: ReviewStatus;
   stage: string | null;
   topic: string | null;
 }
 
 export interface BankQuestion extends QuestionContent {
+  status: ReviewStatus;
   reviewedAt: Date | null;
   /** The admin's name, or null when not reviewed or that account is gone. */
   reviewedBy: string | null;
+  rejectReason: string | null;
 }
+
+const STATUS_WHERE = {
+  todo: { adminReviewedAt: null },
+  approved: { adminReviewedAt: { not: null }, adminRejectReason: null },
+  rejected: { adminReviewedAt: { not: null }, adminRejectReason: { not: null } },
+} as const;
 
 function whereOf(programme: string, f: Partial<ReviewFilter>) {
   return {
     programmeCode: programme,
-    ...(f.reviewed === undefined ? {} : { adminReviewedAt: f.reviewed ? { not: null } : null }),
+    ...(f.status ? STATUS_WHERE[f.status] : {}),
     ...(f.stage ? { stage: f.stage } : {}),
     ...(f.topic ? { topic: f.topic } : {}),
   };
 }
 
-/** How many questions wait for review and how many are reviewed, within the stage and topic chosen. */
+/** How many questions are in each status, within the stage and topic chosen. */
 export async function reviewCounts(
   subject: ReportSubject,
   programme: string,
-  f: Omit<ReviewFilter, "reviewed">
-): Promise<{ toReview: number; reviewed: number }> {
-  const count = (reviewed: boolean) => {
-    const where = whereOf(programme, { ...f, reviewed });
+  f: Omit<ReviewFilter, "status">
+): Promise<Record<ReviewStatus, number>> {
+  const count = (status: ReviewStatus) => {
+    const where = whereOf(programme, { ...f, status });
     return subject === "maths"
       ? prisma.gsMathsQuestion.count({ where })
       : subject === "vr"
       ? prisma.gsVrQuestion.count({ where })
       : prisma.gsNvrQuestion.count({ where });
   };
-  const [toReview, reviewed] = await Promise.all([count(false), count(true)]);
-  return { toReview, reviewed };
+  const [todo, approved, rejected] = await Promise.all([count("todo"), count("approved"), count("rejected")]);
+  return { todo, approved, rejected };
 }
 
 /** The stages, and the topics at the chosen stage, for the filters. */
@@ -91,7 +103,7 @@ export async function reviewQuestions(
     orderBy: [{ topic: "asc" as const }, { subTopic: "asc" as const }, { id: "asc" as const }],
     skip: (page - 1) * REVIEW_PAGE_SIZE,
     take: REVIEW_PAGE_SIZE,
-    select: { id: true, adminReviewedAt: true, adminReviewedBy: true },
+    select: { id: true, adminReviewedAt: true, adminReviewedBy: true, adminRejectReason: true },
   };
   const rows =
     subject === "maths"
@@ -113,31 +125,45 @@ export async function reviewQuestions(
   const rowById = new Map(rows.map((r) => [Number(r.id), r]));
   return contents.map((q) => {
     const r = rowById.get(q.id);
+    const rejectReason = r?.adminRejectReason ?? null;
     return {
       ...q,
+      status: !r?.adminReviewedAt ? "todo" : rejectReason !== null ? "rejected" : "approved",
+      rejectReason,
       reviewedAt: r?.adminReviewedAt ?? null,
       reviewedBy: (r?.adminReviewedBy != null && nameById.get(r.adminReviewedBy)) || null,
     };
   });
 }
 
+export type ReviewAction = { kind: "approve" } | { kind: "reject"; reason: string } | { kind: "undo" };
+
 /**
- * Marks one question in the admin's programme reviewed by them, or undoes the
- * review. Returns how many rows changed: 0 when it is not in the programme or
- * is already in that state.
+ * Approves or rejects (with a reason) one question in the admin's programme,
+ * as this admin, or undoes its review. Returns how many rows changed: 0 when
+ * it is not in the programme, or there is no review to undo.
  */
-export async function setQuestionReviewed(
+export async function setQuestionReview(
   subject: ReportSubject,
   programme: string,
   questionId: number,
   adminId: number,
-  reviewed: boolean
+  action: ReviewAction
 ): Promise<number> {
   const args = {
-    where: { id: BigInt(questionId), programmeCode: programme, adminReviewedAt: reviewed ? null : { not: null } },
-    data: reviewed
-      ? { adminReviewedAt: new Date(), adminReviewedBy: BigInt(adminId) }
-      : { adminReviewedAt: null, adminReviewedBy: null },
+    where: {
+      id: BigInt(questionId),
+      programmeCode: programme,
+      ...(action.kind === "undo" ? { adminReviewedAt: { not: null } } : {}),
+    },
+    data:
+      action.kind === "undo"
+        ? { adminReviewedAt: null, adminReviewedBy: null, adminRejectReason: null }
+        : {
+            adminReviewedAt: new Date(),
+            adminReviewedBy: BigInt(adminId),
+            adminRejectReason: action.kind === "reject" ? action.reason : null,
+          },
   };
   const { count } =
     subject === "maths"

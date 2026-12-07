@@ -5,6 +5,8 @@ import { programmeOf } from "@/lib/programme";
 import { REPORT_SUBJECTS, reportSubjectFrom, type ReportSubject } from "@/lib/reported-questions";
 import {
   REVIEW_PAGE_SIZE,
+  REVIEW_STATUSES,
+  reviewStatusFrom,
   reviewCounts,
   reviewFilterOptions,
   reviewQuestions,
@@ -13,13 +15,13 @@ import {
 } from "@/lib/question-review";
 import { ReportedQuestionBody } from "@/components/ReportedQuestionBody";
 import { AnswerGif } from "@/app/dashboard/subject/AnswerGif";
-import { QuestionReviewButton } from "./QuestionReviewButton";
+import { QuestionReviewActions } from "./QuestionReviewActions";
 
 type Params = { subject?: string; status?: string; stage?: string; topic?: string; page?: string };
 
 function pageHref(subject: ReportSubject, f: ReviewFilter, page = 1) {
   const q = new URLSearchParams({ subject });
-  if (f.reviewed) q.set("status", "reviewed");
+  if (f.status !== "todo") q.set("status", f.status);
   if (f.stage) q.set("stage", f.stage);
   if (f.topic) q.set("topic", f.topic);
   if (page > 1) q.set("page", String(page));
@@ -30,9 +32,10 @@ const day = (date: Date) =>
   date.toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
 
 /**
- * Admin: go through the question banks one subject at a time and mark each
- * question reviewed. To review / Reviewed split the bank; stage and topic
- * narrow it. A reviewed question shows which admin reviewed it and when.
+ * Admin: go through the question banks one subject at a time and approve or
+ * reject each question, with a reason for a rejection. To review / Approved /
+ * Rejected split the bank; stage and topic narrow it. A reviewed question
+ * shows which admin reviewed it and when.
  */
 export default async function AdminReviewPage({ searchParams }: { searchParams: Promise<Params> }) {
   const session = await getSession();
@@ -46,10 +49,12 @@ export default async function AdminReviewPage({ searchParams }: { searchParams: 
   const stage = params.stage && stages.includes(params.stage) ? params.stage : null;
   const { topics } = stage ? await reviewFilterOptions(subject, programme, stage) : { topics: allTopics };
   const topic = params.topic && topics.includes(params.topic) ? params.topic : null;
-  const filter: ReviewFilter = { reviewed: params.status === "reviewed", stage, topic };
+  // "reviewed" is the old address of the Approved tab.
+  const status = reviewStatusFrom(params.status) ?? (params.status === "reviewed" ? "approved" : "todo");
+  const filter: ReviewFilter = { status, stage, topic };
 
   const counts = await reviewCounts(subject, programme, { stage, topic });
-  const total = filter.reviewed ? counts.reviewed : counts.toReview;
+  const total = counts[status];
   const pages = Math.max(1, Math.ceil(total / REVIEW_PAGE_SIZE));
   const page = Math.min(Math.max(1, Number.parseInt(params.page ?? "1", 10) || 1), pages);
   const questions = await reviewQuestions(subject, programme, filter, page);
@@ -66,7 +71,7 @@ export default async function AdminReviewPage({ searchParams }: { searchParams: 
         <div>
           <h1 className="font-display text-xl font-semibold text-ink">Review questions</h1>
           <p className="mt-1 text-sm text-ink-soft">
-            Check each question, its answer and explanation, then mark it reviewed.
+            Check each question, its answer and explanation, then approve it or reject it with a reason.
           </p>
         </div>
 
@@ -75,7 +80,7 @@ export default async function AdminReviewPage({ searchParams }: { searchParams: 
             {REPORT_SUBJECTS.map((s) => (
               <Link
                 key={s.key}
-                href={pageHref(s.key, { reviewed: filter.reviewed, stage: null, topic: null })}
+                href={pageHref(s.key, { status, stage: null, topic: null })}
                 aria-current={s.key === subject ? "page" : undefined}
                 className={chip(s.key === subject)}
               >
@@ -84,27 +89,23 @@ export default async function AdminReviewPage({ searchParams }: { searchParams: 
             ))}
           </nav>
           <nav aria-label="Status" className="flex flex-wrap gap-2">
-            <Link
-              href={pageHref(subject, { ...filter, reviewed: false })}
-              aria-current={!filter.reviewed ? "page" : undefined}
-              className={chip(!filter.reviewed)}
-            >
-              To review ({counts.toReview})
-            </Link>
-            <Link
-              href={pageHref(subject, { ...filter, reviewed: true })}
-              aria-current={filter.reviewed ? "page" : undefined}
-              className={chip(filter.reviewed)}
-            >
-              Reviewed ({counts.reviewed})
-            </Link>
+            {REVIEW_STATUSES.map((st) => (
+              <Link
+                key={st.key}
+                href={pageHref(subject, { ...filter, status: st.key })}
+                aria-current={st.key === status ? "page" : undefined}
+                className={chip(st.key === status)}
+              >
+                {st.label} ({counts[st.key]})
+              </Link>
+            ))}
           </nav>
         </div>
 
         {/* A plain GET form: choosing a stage reloads the topics for it. */}
         <form action="/admin/review" method="get" className="flex flex-wrap items-end gap-3">
           <input type="hidden" name="subject" value={subject} />
-          {filter.reviewed && <input type="hidden" name="status" value="reviewed" />}
+          {status !== "todo" && <input type="hidden" name="status" value={status} />}
           <label className="text-sm">
             <span className="label">Stage</span>
             <select name="stage" defaultValue={stage ?? ""} className="field mt-1.5 min-w-40">
@@ -132,7 +133,7 @@ export default async function AdminReviewPage({ searchParams }: { searchParams: 
           </button>
           {(stage || topic) && (
             <Link
-              href={pageHref(subject, { reviewed: filter.reviewed, stage: null, topic: null })}
+              href={pageHref(subject, { status, stage: null, topic: null })}
               className="text-sm font-medium text-brand hover:underline pb-2"
             >
               Clear
@@ -143,7 +144,9 @@ export default async function AdminReviewPage({ searchParams }: { searchParams: 
 
       {questions.length === 0 ? (
         <div className="card p-12 text-center text-ink-soft">
-          {filter.reviewed ? "No reviewed questions here yet." : "Every question here has been reviewed."}
+          {status === "todo"
+            ? "Every question here has been reviewed."
+            : `No ${status} questions here yet.`}
         </div>
       ) : (
         <>
@@ -182,27 +185,40 @@ export default async function AdminReviewPage({ searchParams }: { searchParams: 
 }
 
 function QuestionCard({ q, subject }: { q: BankQuestion; subject: ReportSubject }) {
-  const reviewed = q.reviewedAt !== null;
   return (
     <article className="card p-5 space-y-4">
       <div className="flex items-start justify-between gap-3">
         <p className="text-sm text-ink-soft">{[q.topic, q.subTopic, q.stage].filter(Boolean).join(" · ")}</p>
         <span className="flex shrink-0 flex-wrap gap-2">
           <span className="chip bg-ground text-ink border-line-strong">ID {q.id}</span>
-          {reviewed && <span className="chip bg-good-tint text-good">✓ Reviewed</span>}
+          {q.status === "approved" && <span className="chip bg-good-tint text-good">✓ Approved</span>}
+          {q.status === "rejected" && <span className="chip bg-poor-tint text-poor">✗ Rejected</span>}
         </span>
       </div>
 
       <ReportedQuestionBody q={q} subject={subject} />
 
-      <div className="pt-4 border-t border-line flex flex-wrap items-center gap-3">
-        <QuestionReviewButton subject={subject} questionId={q.id} reviewed={reviewed} />
-        {q.hasGif && <AnswerGif src={`/api/admin/${subject}/${q.id}/gif`} />}
+      {q.rejectReason && (
+        <div className="rounded-lg border border-poor/30 bg-poor-tint px-4 py-3 text-sm">
+          <p className="font-semibold text-poor">Reason for rejecting</p>
+          <p className="mt-1 text-ink whitespace-pre-line">{q.rejectReason}</p>
+        </div>
+      )}
+
+      <div className="pt-4 border-t border-line space-y-3">
         {q.reviewedAt && (
-          <span className="ml-auto text-sm text-ink-soft">
-            Reviewed by {q.reviewedBy ?? "a removed account"} · {day(q.reviewedAt)}
-          </span>
+          <p className="text-sm text-ink-soft">
+            {q.status === "rejected" ? "Rejected" : "Approved"} by {q.reviewedBy ?? "a removed account"} ·{" "}
+            {day(q.reviewedAt)}
+          </p>
         )}
+        <QuestionReviewActions
+          subject={subject}
+          questionId={q.id}
+          status={q.status}
+          rejectReason={q.rejectReason}
+          gif={q.hasGif ? <AnswerGif src={`/api/admin/${subject}/${q.id}/gif`} /> : null}
+        />
       </div>
     </article>
   );

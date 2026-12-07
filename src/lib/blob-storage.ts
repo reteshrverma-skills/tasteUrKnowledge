@@ -58,7 +58,8 @@ const encodePath = (name: string) => name.split("/").map(encodeURIComponent).joi
 
 /**
  * A URL that allows `permissions` ("r" read, "cw" create/write, "d" delete) on
- * one blob for `minutes`. rscd / rsct make Azure send that
+ * one blob for `minutes`; with an empty blobName, on the whole container
+ * ("l" list). rscd / rsct make Azure send that
  * Content-Disposition / Content-Type when the blob is read.
  */
 function sasUrl(
@@ -80,12 +81,12 @@ function sasUrl(
     permissions,
     st,
     se,
-    `/blob/${c.account}/${c.container}/${blobName}`,
+    blobName ? `/blob/${c.account}/${c.container}/${blobName}` : `/blob/${c.account}/${c.container}`,
     "", // signed identifier
     "", // signed IP
     "https",
     SAS_VERSION,
-    "b", // resource: blob
+    blobName ? "b" : "c", // resource: blob or container
     "", // snapshot time
     "", // encryption scope
     "", // rscc
@@ -102,13 +103,13 @@ function sasUrl(
     ["st", st],
     ["se", se],
     ["spr", "https"],
-    ["sr", "b"],
+    ["sr", blobName ? "b" : "c"],
     ...(rscd ? ([["rscd", rscd]] as [string, string][]) : []),
     ...(rsct ? ([["rsct", rsct]] as [string, string][]) : []),
     ["sig", sig],
   ];
   const qs = query.map(([k, v]) => `${k}=${encodeURIComponent(v)}`).join("&");
-  return `${c.endpoint}/${c.container}/${encodePath(blobName)}?${qs}`;
+  return blobName ? `${c.endpoint}/${c.container}/${encodePath(blobName)}?${qs}` : `${c.endpoint}/${c.container}?${qs}`;
 }
 
 export async function putBlob(blobName: string, bytes: Uint8Array<ArrayBuffer>, contentType: string): Promise<void> {
@@ -126,9 +127,12 @@ export async function putBlob(blobName: string, bytes: Uint8Array<ArrayBuffer>, 
   }
 }
 
-/** Deletes a blob; one that is already gone counts as deleted. */
-export async function deleteBlob(blobName: string): Promise<void> {
-  const res = await fetch(sasUrl(blobName, "d", 5), {
+/**
+ * Deletes a blob; one that is already gone counts as deleted. `container`
+ * defaults to the papers container.
+ */
+export async function deleteBlob(blobName: string, container?: string): Promise<void> {
+  const res = await fetch(sasUrl(blobName, "d", 5, {}, container), {
     method: "DELETE",
     headers: { "x-ms-version": SAS_VERSION },
   });
@@ -154,3 +158,24 @@ export function readUrl(blobName: string, fileName: string, contentType: string,
   const disposition = `${download ? "attachment" : "inline"}; filename="${ascii}"; filename*=UTF-8''${encodeURIComponent(fileName)}`;
   return sasUrl(blobName, "r", 5, { contentDisposition: disposition, contentType });
 }
+
+/** Every blob name under `prefix` in `container`, following Azure's pages. */
+export async function listBlobNames(prefix: string, container: string): Promise<string[]> {
+  const names: string[] = [];
+  let marker = "";
+  do {
+    const query = new URLSearchParams({ restype: "container", comp: "list", prefix, maxresults: "5000" });
+    if (marker) query.set("marker", marker);
+    const res = await fetch(`${sasUrl("", "l", 5, {}, container)}&${query}`, {
+      headers: { "x-ms-version": SAS_VERSION },
+    });
+    const xml = await res.text();
+    if (!res.ok) throw new Error(`Blob list failed (${res.status}): ${xml.slice(0, 300)}`);
+    for (const m of xml.matchAll(/<Blob>\s*<Name>([^<]*)<\/Name>/g)) names.push(decodeXml(m[1]));
+    marker = decodeXml(xml.match(/<NextMarker>([^<]*)<\/NextMarker>/)?.[1] ?? "");
+  } while (marker);
+  return names;
+}
+
+const decodeXml = (text: string) =>
+  text.replace(/&(lt|gt|quot|apos|amp);/g, (_, e: string) => ({ lt: "<", gt: ">", quot: '"', apos: "'", amp: "&" })[e]!);
