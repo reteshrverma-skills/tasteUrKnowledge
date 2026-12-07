@@ -80,7 +80,7 @@ export function AnswerGif({ src }: { src: string }) {
           if (e.key === "ArrowRight") next();
           if (e.key === "ArrowLeft") back();
         }}
-        className="m-auto w-[min(92vw,44rem)] rounded-2xl p-0 backdrop:bg-black/60"
+        className="m-auto w-[min(94vw,52rem)] max-h-[96vh] overflow-hidden rounded-2xl p-0 backdrop:bg-black/60"
       >
         <div className="flex items-center justify-between gap-3 px-4 py-3 border-b border-line">
           <p className="font-semibold text-ink">
@@ -109,7 +109,7 @@ export function AnswerGif({ src }: { src: string }) {
               ref={canvas}
               role="img"
               aria-label={`Walk-through of the answer, step ${step + 1} of ${total}`}
-              className="block w-full h-auto"
+              className="block w-full h-auto max-h-[calc(96vh-10rem)] object-contain"
             />
           ) : (
             <p className="py-10 text-center text-sm text-ink-soft">Loading…</p>
@@ -122,16 +122,16 @@ export function AnswerGif({ src }: { src: string }) {
               type="button"
               onClick={back}
               disabled={step === 0}
-              className="btn-quiet px-5 py-2 text-sm disabled:opacity-40"
+              className="btn-quiet shrink-0 whitespace-nowrap px-5 py-2 text-sm disabled:opacity-40"
             >
               ← Back
             </button>
-            <div className="flex gap-1.5" aria-hidden>
+            <div className="flex min-w-0 flex-1 flex-wrap justify-center gap-1.5" aria-hidden>
               {gif!.frames.map((_, i) => (
                 <span key={i} className={`h-2 w-2 rounded-full ${i === step ? "bg-brand" : "bg-line-strong"}`} />
               ))}
             </div>
-            <button type="button" onClick={next} autoFocus className="btn-primary px-5 py-2 text-sm">
+            <button type="button" onClick={next} autoFocus className="btn-primary shrink-0 whitespace-nowrap px-5 py-2 text-sm">
               {last ? "Start again ↺" : "Next step →"}
             </button>
           </div>
