@@ -113,22 +113,22 @@ export function CountryStatsTable({ rows }: { rows: CountryStats[] }) {
   const [open, setOpen] = useState<CountryStats | null>(null);
 
   return (
-    <section className="card p-6" aria-labelledby="country-heading">
-      <h3 id="country-heading" className="font-display text-xl font-semibold text-ink">
+    <section className="card p-4" aria-labelledby="country-heading">
+      <h3 id="country-heading" className="font-semibold text-ink">
         By country
       </h3>
       <p className="text-xs text-ink-faint mt-1">Select a country to see its figures.</p>
 
       {rows.length === 0 ? (
-        <p className="text-sm text-ink-faint mt-4">No accounts yet.</p>
+        <p className="text-sm text-ink-faint mt-3">No accounts yet.</p>
       ) : (
-        <ul className="mt-4 grid grid-cols-1 gap-3">
+        <ul className="mt-3 grid grid-cols-1 gap-2">
           {rows.map((r) => (
             <li key={r.code ?? "none"}>
               <button
                 type="button"
                 onClick={() => setOpen(r)}
-                className="w-full flex items-center gap-3 rounded-xl border border-line bg-surface px-4 py-3 text-left transition hover:border-brand hover:shadow-sm"
+                className="w-full flex items-center gap-3 rounded-lg border border-line bg-surface px-3 py-2 text-sm text-left transition hover:border-brand hover:shadow-sm"
               >
                 <span className="w-9 font-mono text-xs font-semibold text-ink-soft">{r.code ?? "—"}</span>
                 <span className={`flex-1 truncate ${r.code ? "text-ink" : "text-ink-faint italic"}`}>{r.name}</span>

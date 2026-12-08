@@ -14,12 +14,12 @@ function Figure({
   unit?: string;
 }) {
   return (
-    <div className="rounded-xl border border-line bg-surface px-4 py-3">
-      <p className={`font-display text-3xl font-bold tabular ${strong ? "text-brand" : "text-ink"}`}>
+    <div className="rounded-lg border border-line bg-surface px-3 py-2">
+      <p className={`font-display text-xl font-bold tabular ${strong ? "text-brand" : "text-ink"}`}>
         {value.toLocaleString("en-GB", { maximumFractionDigits: 1 })}
-        {unit && <span className="text-base font-semibold text-ink-soft ml-1">{unit}</span>}
+        {unit && <span className="text-xs font-semibold text-ink-soft ml-1">{unit}</span>}
       </p>
-      <p className="text-sm text-ink-soft mt-0.5">{label}</p>
+      <p className="text-xs text-ink-soft">{label}</p>
     </div>
   );
 }
@@ -31,13 +31,13 @@ function Figure({
 export function StatsPanel({ stats }: { stats: AdminStats }) {
   const { practiceMinutes } = stats;
   return (
-    <section className="card p-6" aria-labelledby="stats-heading">
-      <h3 id="stats-heading" className="font-display text-xl font-semibold text-ink">
+    <section className="card p-4" aria-labelledby="stats-heading">
+      <h3 id="stats-heading" className="font-semibold text-ink">
         Practice at a glance
       </h3>
 
-      <p className="eyebrow mt-5 mb-2.5">Practice time, all students</p>
-      <div className="grid grid-cols-2 gap-3">
+      <p className="eyebrow mt-3 mb-2">Practice time, all students</p>
+      <div className="grid grid-cols-2 gap-2">
         <Figure value={practiceMinutes.today} label="Today" unit="min" strong />
         <Figure value={practiceMinutes.week} label="This week" unit="min" />
         <Figure value={practiceMinutes.month} label="This month" unit="min" />

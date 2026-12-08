@@ -14,12 +14,12 @@ export default async function DirectorPage() {
   // because the page reads figures across every account.
   const session = await getSession();
   if (!canSeeAdminSide(session)) redirect("/login");
-  // Admins keep their own layout, so the left column is not redrawn.
+  // Admins keep their own layout, so the banner is not redrawn.
   if (session!.userType === "ADMIN") redirect("/admin/statistics");
 
   return (
     <div className="min-h-screen bg-ground">
-      <main className="max-w-[1200px] mx-auto px-4 sm:px-6 py-6 grid gap-5 lg:grid-cols-[240px_minmax(0,1fr)] items-start">
+      <main className="max-w-[1200px] mx-auto px-4 sm:px-6 py-6 space-y-5">
         <AdminCard />
         <section className="space-y-4 min-w-0">
           <StatisticsFeed />

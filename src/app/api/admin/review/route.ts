@@ -2,11 +2,18 @@ import { NextRequest, NextResponse } from "next/server";
 import { getSession } from "@/lib/auth";
 import { programmeOf } from "@/lib/programme";
 import { reportSubjectFrom } from "@/lib/reported-questions";
-import { MAX_REJECT_REASON, setQuestionReview, type ReviewAction } from "@/lib/question-review";
+import {
+  MAX_REJECT_REASON,
+  difficultyLevelFrom,
+  setQuestionDifficulty,
+  setQuestionReview,
+  type ReviewAction,
+} from "@/lib/question-review";
 
 /**
  * Admin-only: approves or rejects (with a reason) a bank question as this
- * admin, or undoes its review.
+ * admin, or undoes its review. Action "difficulty" with level "Easy" |
+ * "Medium" | "Hard" | null sets how hard it is instead.
  * Only questions in the admin's own programme can be changed.
  */
 export async function PATCH(request: NextRequest) {
@@ -19,6 +26,7 @@ export async function PATCH(request: NextRequest) {
     questionId?: unknown;
     action?: unknown;
     reason?: unknown;
+    level?: unknown;
   } | null;
 
   const subject = reportSubjectFrom(body?.subject);
@@ -29,9 +37,21 @@ export async function PATCH(request: NextRequest) {
     typeof questionId !== "number" ||
     !Number.isSafeInteger(questionId) ||
     questionId <= 0 ||
-    !["approve", "reject", "undo"].includes(String(body?.action))
+    !["approve", "reject", "undo", "difficulty"].includes(String(body?.action))
   ) {
     return NextResponse.json({ error: "Invalid request" }, { status: 400 });
+  }
+  if (body?.action === "difficulty") {
+    const level = body.level === null ? null : difficultyLevelFrom(body.level);
+    if (body.level !== null && !level) return NextResponse.json({ error: "Invalid difficulty" }, { status: 400 });
+    try {
+      const count = await setQuestionDifficulty(subject, programmeOf(session), questionId, level);
+      if (count === 0) return NextResponse.json({ error: "Nothing to change - refresh the page" }, { status: 404 });
+      return NextResponse.json({ count });
+    } catch (error) {
+      console.error("Error setting question difficulty:", error);
+      return NextResponse.json({ error: "Could not save that - please try again" }, { status: 500 });
+    }
   }
   if (body?.action === "reject" && !reason) {
     return NextResponse.json({ error: "Write why it is rejected" }, { status: 400 });

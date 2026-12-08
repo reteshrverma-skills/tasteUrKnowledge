@@ -9,7 +9,7 @@ import { decodeGif, type GifFrames } from "@/lib/gif-frames";
  * a step the child moves through with Back / Next. Fetched only once the
  * button is pressed.
  */
-export function AnswerGif({ src }: { src: string }) {
+export function AnswerGif({ src, small = false }: { src: string; /** Compact button, e.g. beside the admin review buttons. */ small?: boolean }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
   const [open, setOpen] = useState(false);
@@ -66,7 +66,9 @@ export function AnswerGif({ src }: { src: string }) {
       <button
         type="button"
         onClick={show}
-        className="inline-flex items-center gap-1.5 rounded-lg border border-brand/40 px-3 py-1.5 text-sm font-medium text-brand hover:bg-brand hover:text-white transition"
+        className={`inline-flex items-center gap-1.5 rounded-lg border border-brand/40 px-3 text-brand hover:bg-brand hover:text-white transition ${
+          small ? "py-1 text-xs font-semibold" : "py-1.5 text-sm font-medium"
+        }`}
       >
         ▶ See how it&apos;s solved
       </button>

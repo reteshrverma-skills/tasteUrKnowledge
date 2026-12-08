@@ -10,6 +10,8 @@ import { ProfileCard } from "../../StudentHome";
 import { formatDate, percent } from "../marks";
 import { TestDateField } from "./TestDateField";
 import { MarksTable } from "./MarksTable";
+import { DeletePaperButton } from "./DeletePaperButton";
+import { LIVE_TEST } from "@/lib/student-papers";
 
 /**
  * One chosen subject in detail for a GCSE / A-Level student: marks by topic
@@ -39,6 +41,7 @@ export default async function SeniorSubjectDetailPage({
     prisma.testLoadALevel.findMany({
       where: {
         studentId: session.userId,
+        AND: [LIVE_TEST],
         OR: codeAliases(code).map((c) => ({ subject: { equals: c, mode: "insensitive" as const } })),
       },
       orderBy: [{ testDate: "desc" }, { uploadDate: "desc" }],
@@ -55,6 +58,7 @@ export default async function SeniorSubjectDetailPage({
           where: { deletedAt: null },
           take: 1,
           select: {
+            id: true,
             files: {
               where: { deletedAt: null },
               orderBy: { uploadedAt: "desc" },
@@ -169,7 +173,10 @@ export default async function SeniorSubjectDetailPage({
               <h3 className="pt-1 text-sm font-semibold text-ink-soft">Tests</h3>
               {tests.map((test, i) => {
                 const pct = percent(test.awardedMarks, test.totalMarks);
-                const file = test.papers[0]?.files[0];
+                const paper = test.papers[0];
+                const file = paper?.files[0];
+                // Only an upload nobody has marked or split into questions yet.
+                const deletable = paper && test.totalMarks === 0 && test.details.length === 0;
                 return (
                   <details key={String(test.id)} className="card group" open={i === 0}>
                     <summary className="cursor-pointer list-none p-4 sm:p-5 flex flex-wrap items-center gap-x-3 gap-y-1">
@@ -201,6 +208,7 @@ export default async function SeniorSubjectDetailPage({
                           <a href={`/api/student/paper-files/${file.id}?download=1`} className="text-ink-soft hover:text-brand">
                             ⤓ Download
                           </a>
+                          {deletable && <DeletePaperButton paperId={String(paper.id)} testName={test.testName} />}
                         </span>
                       )}
                       <span className={`${file ? "ml-3" : "ml-auto"} text-xs font-medium text-brand`}>

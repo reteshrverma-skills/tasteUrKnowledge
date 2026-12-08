@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { LIVE_TEST } from "@/lib/student-papers";
 import { redirect } from "next/navigation";
 import { getSession } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
@@ -24,7 +25,7 @@ export default async function LoadPage() {
     loadSeniorHome(session),
     studentChoices(session.userId, session.programme),
     prisma.testLoadALevel.findMany({
-      where: { studentId: session.userId },
+      where: { studentId: session.userId, ...LIVE_TEST },
       orderBy: [{ testDate: "desc" }, { uploadDate: "desc" }],
       select: {
         id: true,

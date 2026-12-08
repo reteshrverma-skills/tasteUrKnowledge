@@ -2,19 +2,18 @@
 
 import { useEffect, useRef, useState } from "react";
 import { usePathname } from "next/navigation";
-import { ProfileCard, SidePanel } from "@/app/dashboard/StudentHome";
+import { ProfileBanner } from "@/app/dashboard/StudentHome";
 
 export interface AdminSideFigures {
   name: string;
   subtitle: string;
   userId: string;
-  stats: { label: string; value: string }[];
-  month: { label: string; value: string }[];
+  stats: { label: string; value: string; detail?: string }[];
 }
 
 /**
- * The admin left column. It lives in the layout, so moving between admin
- * pages does not redraw it; each move fetches the latest figures and swaps
+ * The admin profile banner, as on the parent and student screens. It lives
+ * in the layout, so moving between admin pages does not redraw it; each move fetches the latest figures and swaps
  * only the numbers in place. A failed fetch keeps the figures already shown.
  */
 export function AdminSideColumn({ initial }: { initial: AdminSideFigures }) {
@@ -38,25 +37,5 @@ export function AdminSideColumn({ initial }: { initial: AdminSideFigures }) {
     return () => controller.abort();
   }, [pathname]);
 
-  return (
-    <aside className="space-y-4 lg:sticky lg:top-20">
-      <ProfileCard
-        className=""
-        name={figures.name}
-        subtitle={figures.subtitle}
-        userId={figures.userId}
-        stats={figures.stats}
-      />
-      <SidePanel title="This month">
-        <dl className="mt-2 text-sm space-y-2">
-          {figures.month.map((row) => (
-            <div key={row.label} className="flex justify-between gap-3">
-              <dt className="text-ink-soft">{row.label}</dt>
-              <dd className="font-semibold text-brand tabular">{row.value}</dd>
-            </div>
-          ))}
-        </dl>
-      </SidePanel>
-    </aside>
-  );
+  return <ProfileBanner {...figures} />;
 }

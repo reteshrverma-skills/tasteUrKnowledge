@@ -1,7 +1,7 @@
 import { prisma } from "@/lib/prisma";
 import { displayName } from "@/lib/english";
 import { sortDifficulties } from "@/lib/student";
-import type { ReviewStatus } from "@/lib/review-status";
+import { difficultyLevelFrom, type DifficultyLevel, type ReviewStatus } from "@/lib/review-status";
 import { questionContents, type QuestionContent, type ReportSubject } from "@/lib/reported-questions";
 
 /**
@@ -12,7 +12,15 @@ import { questionContents, type QuestionContent, type ReportSubject } from "@/li
  * rejection, why (adminRejectReason, migration 066). Undoing clears all three.
  */
 
-export { MAX_REJECT_REASON, REVIEW_STATUSES, reviewStatusFrom, type ReviewStatus } from "@/lib/review-status";
+export {
+  DIFFICULTY_LEVELS,
+  MAX_REJECT_REASON,
+  REVIEW_STATUSES,
+  difficultyLevelFrom,
+  reviewStatusFrom,
+  type DifficultyLevel,
+  type ReviewStatus,
+} from "@/lib/review-status";
 
 /** Questions shown on one page. */
 export const REVIEW_PAGE_SIZE = 20;
@@ -29,6 +37,7 @@ export interface BankQuestion extends QuestionContent {
   /** The admin's name, or null when not reviewed or that account is gone. */
   reviewedBy: string | null;
   rejectReason: string | null;
+  difficultyLevel: DifficultyLevel | null;
 }
 
 const STATUS_WHERE = {
@@ -103,7 +112,7 @@ export async function reviewQuestions(
     orderBy: [{ topic: "asc" as const }, { subTopic: "asc" as const }, { id: "asc" as const }],
     skip: (page - 1) * REVIEW_PAGE_SIZE,
     take: REVIEW_PAGE_SIZE,
-    select: { id: true, adminReviewedAt: true, adminReviewedBy: true, adminRejectReason: true },
+    select: { id: true, adminReviewedAt: true, adminReviewedBy: true, adminRejectReason: true, difficultyLevel: true },
   };
   const rows =
     subject === "maths"
@@ -130,6 +139,7 @@ export async function reviewQuestions(
       ...q,
       status: !r?.adminReviewedAt ? "todo" : rejectReason !== null ? "rejected" : "approved",
       rejectReason,
+      difficultyLevel: difficultyLevelFrom(r?.difficultyLevel),
       reviewedAt: r?.adminReviewedAt ?? null,
       reviewedBy: (r?.adminReviewedBy != null && nameById.get(r.adminReviewedBy)) || null,
     };
@@ -164,6 +174,30 @@ export async function setQuestionReview(
             adminReviewedBy: BigInt(adminId),
             adminRejectReason: action.kind === "reject" ? action.reason : null,
           },
+  };
+  const { count } =
+    subject === "maths"
+      ? await prisma.gsMathsQuestion.updateMany(args)
+      : subject === "vr"
+      ? await prisma.gsVrQuestion.updateMany(args)
+      : await prisma.gsNvrQuestion.updateMany(args);
+  return count;
+}
+
+/**
+ * Sets how hard one question in the admin's programme is (Easy / Medium /
+ * Hard), or clears it with null. Independent of approve / reject. Returns how
+ * many rows changed: 0 when it is not in the programme.
+ */
+export async function setQuestionDifficulty(
+  subject: ReportSubject,
+  programme: string,
+  questionId: number,
+  level: DifficultyLevel | null
+): Promise<number> {
+  const args = {
+    where: { id: BigInt(questionId), programmeCode: programme },
+    data: { difficultyLevel: level },
   };
   const { count } =
     subject === "maths"

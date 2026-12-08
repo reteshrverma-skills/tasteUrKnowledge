@@ -6,14 +6,13 @@ import { openReportCounts } from "@/lib/reported-questions";
 import { ADMIN_MENU } from "@/components/ProfileMenu";
 import { SidePanel, WelcomeCard } from "@/app/dashboard/StudentHome";
 import { RefreshQuestionBank } from "./RefreshQuestionBank";
-import { loadAdminSide } from "./AdminCard";
 
 const REPORTED_HREF = "/admin/reported-questions";
 
 /**
  * Where an admin lands after logging in, laid out like the parent dashboard:
- * the admin's card with platform counts on the left, the content tools in the
- * middle, and shortcuts to the account tools on the right.
+ * the profile banner (from the layout) across the top, shortcuts to the
+ * account tools on the left and the content tools on the right.
  */
 const TOOLS = [
   {
@@ -65,16 +64,30 @@ export default async function AdminPage() {
   const session = await getSession();
   if (!session || session.userType !== "ADMIN") redirect("/login");
 
-  // Shared with the left column, read once per request.
-  const [side, reported] = await Promise.all([loadAdminSide(), openReportCounts(programmeOf(session))]);
-  if (!side) redirect("/login");
-  const { stats } = side;
+  const reported = await openReportCounts(programmeOf(session));
   const toReview = reported.maths + reported.vr + reported.nvr;
 
   return (
-    // The layout draws the left column; this is the middle and right.
-    <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_300px] items-start">
-        {/* Middle: content tools. */}
+    // Under the layout's profile banner: account shortcuts left, content tools right.
+    <div className="grid gap-5 lg:grid-cols-[300px_minmax(0,1fr)] items-start">
+        {/* Left: account tools. */}
+        <aside className="space-y-4 lg:sticky lg:top-20">
+          <RefreshQuestionBank />
+          <SidePanel title="Quick links">
+            <ul className="mt-2 divide-y divide-line">
+              {SHORTCUTS.map((item) => (
+                <li key={item.href}>
+                  <Link href={item.href} className="block py-2.5 text-sm hover:text-brand transition">
+                    <span className="block font-semibold text-ink">{item.label}</span>
+                    <span className="block text-xs text-ink-faint">{item.hint}</span>
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </SidePanel>
+        </aside>
+
+        {/* Right: content tools. */}
         <section className="space-y-4 min-w-0">
           <WelcomeCard eyebrow="ADMIN DASHBOARD" title={`Welcome, ${session.profileName}!`}>
             Manage quiz content and platform settings.
@@ -112,40 +125,8 @@ export default async function AdminPage() {
             </Link>
           ))}
 
-          <RefreshQuestionBank />
         </section>
 
-        {/* Right: account tools. */}
-        <aside className="space-y-4 lg:sticky lg:top-20">
-          <SidePanel title="Quick links">
-            <ul className="mt-2 divide-y divide-line">
-              {SHORTCUTS.map((item) => (
-                <li key={item.href}>
-                  <Link href={item.href} className="block py-2.5 text-sm hover:text-brand transition">
-                    <span className="block font-semibold text-ink">{item.label}</span>
-                    <span className="block text-xs text-ink-faint">{item.hint}</span>
-                  </Link>
-                </li>
-              ))}
-            </ul>
-          </SidePanel>
-          <SidePanel title="Accounts">
-            <dl className="mt-2 text-sm space-y-2">
-              {[
-                ["Students", stats.accounts.students],
-                ["Parents", stats.accounts.parents],
-                ["Admins", stats.accounts.admins],
-                ["Product Directors", stats.accounts.directors],
-                ["Inactive", stats.inactive],
-              ].map(([label, value]) => (
-                <div key={label} className="flex justify-between gap-3">
-                  <dt className="text-ink-soft">{label}</dt>
-                  <dd className="font-semibold text-brand tabular">{value}</dd>
-                </div>
-              ))}
-            </dl>
-          </SidePanel>
-        </aside>
     </div>
   );
 }

@@ -3,23 +3,33 @@
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import type { ReportSubject } from "@/lib/reported-questions";
-import { MAX_REJECT_REASON, type ReviewStatus } from "@/lib/review-status";
+import { DIFFICULTY_LEVELS, MAX_REJECT_REASON, type DifficultyLevel, type ReviewStatus } from "@/lib/review-status";
+
+const LEVEL_TONE: Record<DifficultyLevel, string> = {
+  Easy: "border-good bg-good text-white",
+  Medium: "border-warm bg-warm text-white",
+  Hard: "border-poor bg-poor text-white",
+};
 
 /**
  * Approve, Reject (opens a box for the reason) and Undo for one bank question.
  * A rejected question can have its reason changed by rejecting it again.
+ * Easy / Medium / Hard sets how hard it is, saved on click; pressing the
+ * chosen one again clears it.
  */
 export function QuestionReviewActions({
   subject,
   questionId,
   status,
   rejectReason,
+  difficulty,
   gif,
 }: {
   subject: ReportSubject;
   questionId: number;
   status: ReviewStatus;
   rejectReason: string | null;
+  difficulty: DifficultyLevel | null;
   /** "See how it's solved", kept on the same row as the buttons. */
   gif?: React.ReactNode;
 }) {
@@ -32,7 +42,7 @@ export function QuestionReviewActions({
   const [reason, setReason] = useState(rejectReason ?? "");
   const busy = saving || refreshing;
 
-  const send = async (action: "approve" | "reject" | "undo") => {
+  const send = async (action: "approve" | "reject" | "undo" | "difficulty", level?: DifficultyLevel | null) => {
     if (action === "reject" && !reason.trim()) {
       setError("Write why it is rejected");
       return;
@@ -43,7 +53,13 @@ export function QuestionReviewActions({
       const response = await fetch("/api/admin/review", {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ subject, questionId, action, ...(action === "reject" ? { reason } : {}) }),
+        body: JSON.stringify({
+          subject,
+          questionId,
+          action,
+          ...(action === "reject" ? { reason } : {}),
+          ...(action === "difficulty" ? { level } : {}),
+        }),
       });
       const data = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(data.error || "Could not save that");
@@ -62,7 +78,7 @@ export function QuestionReviewActions({
     <div className="space-y-3">
       <div className="flex flex-wrap items-center gap-3">
         {status !== "approved" && (
-          <button type="button" onClick={() => send("approve")} disabled={busy} className="btn-primary px-4 py-2 text-sm">
+          <button type="button" onClick={() => send("approve")} disabled={busy} className="btn-primary border border-brand px-3 py-1 text-xs">
             {busy ? "Saving…" : "✓ Approve"}
           </button>
         )}
@@ -75,17 +91,37 @@ export function QuestionReviewActions({
               setRejecting(true);
             }}
             disabled={busy}
-            className="rounded-lg border border-poor px-4 py-2 text-sm font-medium text-poor hover:bg-poor hover:text-white transition disabled:opacity-50"
+            className="rounded-lg border border-poor px-3 py-1 text-xs font-semibold text-poor hover:bg-poor hover:text-white transition disabled:opacity-50"
           >
             {status === "rejected" ? "Change reason" : "✗ Reject"}
           </button>
         )}
         {status !== "todo" && (
-          <button type="button" onClick={() => send("undo")} disabled={busy} className="btn-quiet px-4 py-2 text-sm">
+          <button type="button" onClick={() => send("undo")} disabled={busy} className="btn-quiet px-3 py-1 text-xs">
             Undo review
           </button>
         )}
         {gif}
+        <div className="ml-auto flex flex-wrap items-center gap-2" role="group" aria-label="Difficulty">
+          {DIFFICULTY_LEVELS.map((level) => {
+            const chosen = difficulty === level;
+            return (
+              <button
+                key={level}
+                type="button"
+                aria-pressed={chosen}
+                onClick={() => send("difficulty", chosen ? null : level)}
+                disabled={busy}
+                title={chosen ? "Press again to clear" : undefined}
+                className={`rounded-full border px-3 py-1 text-xs font-semibold transition disabled:opacity-50 ${
+                  chosen ? LEVEL_TONE[level] : "border-line-strong text-ink-soft hover:border-brand hover:text-brand"
+                }`}
+              >
+                {level}
+              </button>
+            );
+          })}
+        </div>
       </div>
 
       {rejecting && (

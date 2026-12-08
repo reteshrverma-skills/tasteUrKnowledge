@@ -17,3 +17,11 @@ export function reviewStatusFrom(value: unknown): ReviewStatus | null {
 
 /** The longest reject reason kept. */
 export const MAX_REJECT_REASON = 1000;
+
+/** How hard a question is, picked by an admin while reviewing (difficultyLevel). */
+export const DIFFICULTY_LEVELS = ["Easy", "Medium", "Hard"] as const;
+export type DifficultyLevel = (typeof DIFFICULTY_LEVELS)[number];
+
+export function difficultyLevelFrom(value: unknown): DifficultyLevel | null {
+  return DIFFICULTY_LEVELS.find((d) => d === value) ?? null;
+}

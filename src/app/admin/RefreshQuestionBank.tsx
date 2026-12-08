@@ -38,10 +38,10 @@ export function RefreshQuestionBank() {
   };
 
   return (
-    <div className="card p-6 mt-4">
+    <div className="card p-4">
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
-          <h3 className="font-display text-xl font-semibold text-ink">
+          <h3 className="font-semibold text-ink">
             Refresh question lists
           </h3>
           <p className="text-ink-soft text-sm mt-1.5 max-w-2xl">
@@ -53,7 +53,7 @@ export function RefreshQuestionBank() {
           type="button"
           onClick={refresh}
           disabled={busy}
-          className="btn-primary px-5 py-2.5 text-sm disabled:opacity-50"
+          className="btn-primary w-full px-5 py-2 text-sm disabled:opacity-50"
         >
           {busy ? "Refreshing…" : "Refresh now"}
         </button>

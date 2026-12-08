@@ -58,8 +58,7 @@ export const ADMIN_MENU: ProfileMenuItem[] = [
   { href: "/dashboard", label: "Student Dashboard", hint: "See the app as a student" },
   { href: "/admin/passwords", label: "Passwords", hint: "Change a parent's or an admin's password" },
   { href: "/admin/students", label: "Delete a student", hint: "Remove a profile, with or without its test history" },
-  { href: "/admin/admin-accounts", label: "Admin accounts", hint: "Create logins for other admins" },
-  { href: "/admin/director-accounts", label: "Product Directors", hint: "Create and manage their logins" },
+  { href: "/admin/accounts", label: "Admin & Product Directors", hint: "Create and manage their logins" },
 ];
 
 /** The Product Director's menu. */

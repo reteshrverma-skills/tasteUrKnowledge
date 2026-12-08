@@ -191,6 +191,9 @@ function QuestionCard({ q, subject }: { q: BankQuestion; subject: ReportSubject 
         <p className="text-sm text-ink-soft">{[q.topic, q.subTopic, q.stage].filter(Boolean).join(" · ")}</p>
         <span className="flex shrink-0 flex-wrap gap-2">
           <span className="chip bg-ground text-ink border-line-strong">ID {q.id}</span>
+          {q.difficultyLevel && (
+            <span className="chip bg-brand-tint text-brand">{q.difficultyLevel}</span>
+          )}
           {q.status === "approved" && <span className="chip bg-good-tint text-good">✓ Approved</span>}
           {q.status === "rejected" && <span className="chip bg-poor-tint text-poor">✗ Rejected</span>}
         </span>
@@ -217,7 +220,8 @@ function QuestionCard({ q, subject }: { q: BankQuestion; subject: ReportSubject 
           questionId={q.id}
           status={q.status}
           rejectReason={q.rejectReason}
-          gif={q.hasGif ? <AnswerGif src={`/api/admin/${subject}/${q.id}/gif`} /> : null}
+          difficulty={q.difficultyLevel}
+          gif={q.hasGif ? <AnswerGif small src={`/api/admin/${subject}/${q.id}/gif`} /> : null}
         />
       </div>
     </article>

@@ -372,6 +372,8 @@ model GsMathsQuestion {
   adminReviewer     UserProfile? @relation("MathsAdminReview", fields: [adminReviewedBy], references: [id], onDelete: SetNull)
   /// Why the admin rejected it (migration 066); null when approved or not reviewed.
   adminRejectReason String?
+  /// Easy, Medium or Hard, set by an admin on /admin/review (migration 069).
+  difficultyLevel   String?
 
   trackerRows TestTrackerMath[]
 
@@ -443,6 +445,8 @@ model GsNvrQuestion {
   adminReviewer     UserProfile? @relation("NvrAdminReview", fields: [adminReviewedBy], references: [id], onDelete: SetNull)
   /// Why the admin rejected it (migration 066); null when approved or not reviewed.
   adminRejectReason String?
+  /// Easy, Medium or Hard, set by an admin on /admin/review (migration 069).
+  difficultyLevel   String?
 
   trackerRows TestTrackerNvr[]
 
@@ -701,6 +705,8 @@ model GsVrQuestion {
   adminReviewer     UserProfile? @relation("VrAdminReview", fields: [adminReviewedBy], references: [id], onDelete: SetNull)
   /// Why the admin rejected it (migration 066); null when approved or not reviewed.
   adminRejectReason String?
+  /// Easy, Medium or Hard, set by an admin on /admin/review (migration 069).
+  difficultyLevel   String?
 
   trackerRows TestTrackerVr[]
 

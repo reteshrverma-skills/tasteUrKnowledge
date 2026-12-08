@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { LIVE_TEST } from "@/lib/student-papers";
 import { redirect } from "next/navigation";
 import { getSession } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
@@ -43,7 +44,7 @@ export default async function ProgressPage({
     loadSeniorHome(session),
     studentChoices(session.userId, session.programme),
     prisma.testLoadALevel.findMany({
-      where: { studentId: session.userId },
+      where: { studentId: session.userId, ...LIVE_TEST },
       select: { subject: true, testName: true, testDate: true, awardedMarks: true, totalMarks: true, uploadDate: true },
       orderBy: [{ testDate: "desc" }, { uploadDate: "desc" }],
     }),

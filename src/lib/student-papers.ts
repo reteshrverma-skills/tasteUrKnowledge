@@ -1,3 +1,4 @@
+import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 
 export * from "./student-paper-limits";
@@ -60,3 +61,12 @@ export function ownFile(fileId: bigint, studentId: number) {
 export function idParam(value: string): bigint | null {
   return /^\d{1,18}$/.test(value) ? BigInt(value) : null;
 }
+
+/**
+ * A loaded test worth showing: it has marks, a question breakdown or a live
+ * paper. One with none of these is what is left after the student deleted an
+ * unmarked upload, so lists leave it out.
+ */
+export const LIVE_TEST = {
+  OR: [{ totalMarks: { gt: 0 } }, { details: { some: {} } }, { papers: { some: { deletedAt: null } } }],
+} satisfies Prisma.TestLoadALevelWhereInput;
