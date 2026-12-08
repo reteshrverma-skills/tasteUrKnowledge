@@ -148,7 +148,7 @@ model StudentFocus {
   clearedAt DateTime?    @db.Timestamptz(3)
 
   @@index([studentId, clearedAt])
-  @@map("studentFocus")
+  @@map("gsStudentFocus")
 }
 
 /// Grammar School (11+), GCSE and A-Level: which exam a child prepares for,
@@ -480,8 +480,8 @@ model TestTrackerNvrMain {
   questions TestTrackerNvr[]
 
   @@index([studentId, testStartTime])
-  @@index([studentId, topic, subTopic, stage, testStartTime], map: "testTrackerNvrMain_student_round_idx")
-  @@map("testTrackerNvrMain")
+  @@index([studentId, topic, subTopic, stage, testStartTime], map: "gsTestTrackerNvrMain_student_round_idx")
+  @@map("gsTestTrackerNvrMain")
 }
 
 /// One row per question answered within a Non-Verbal round.
@@ -510,7 +510,7 @@ model TestTrackerNvr {
 
   @@index([testId])
   @@index([studentId, questionId])
-  @@map("testTrackerNvr")
+  @@map("gsTestTrackerNvr")
 }
 
 /// One row per Maths practice round; its id identifies the test.
@@ -533,8 +533,8 @@ model TestTrackerMathMain {
   questions TestTrackerMath[]
 
   @@index([studentId, testStartTime])
-  @@index([studentId, topic, subTopic, stage, testStartTime], map: "testTrackerMathMain_student_round_idx")
-  @@map("testTrackerMathMain")
+  @@index([studentId, topic, subTopic, stage, testStartTime], map: "gsTestTrackerMathMain_student_round_idx")
+  @@map("gsTestTrackerMathMain")
 }
 
 /// One row per question answered within a test.
@@ -565,7 +565,7 @@ model TestTrackerMath {
 
   @@index([testId])
   @@index([studentId, questionId])
-  @@map("testTrackerMath")
+  @@map("gsTestTrackerMath")
 }
 
 /// One row per English comprehension round; its id identifies the test.
@@ -612,8 +612,8 @@ model TestTrackerEnglishMain {
   questions TestTrackerEnglish[]
 
   @@index([studentId, testStartTime])
-  @@index([studentId, gsEngCompId, stage, testStartTime], map: "testTrackerEnglishMain_student_round_idx")
-  @@map("testTrackerEnglishMain")
+  @@index([studentId, gsEngCompId, stage, testStartTime], map: "gsTestTrackerEnglishMain_student_round_idx")
+  @@map("gsTestTrackerEnglishMain")
 }
 
 /// One row per question answered within an English test.
@@ -643,7 +643,7 @@ model TestTrackerEnglish {
 
   @@index([testId])
   @@index([studentId, questionId])
-  @@map("testTrackerEnglish")
+  @@map("gsTestTrackerEnglish")
 }
 
 /// The master list of school classes - Year 4, Year 5... - that pupils and
@@ -734,20 +734,20 @@ model TestTrackerVrMain {
 
   questions TestTrackerVr[]
 
-  @@index([studentId], map: "idx_testTrackerVRMain_studentId")
-  @@map("testTrackerVRMain")
+  @@index([studentId], map: "idx_gsTestTrackerVRMain_studentId")
+  @@map("gsTestTrackerVRMain")
 }
 
 /// One row per question answered within a Verbal Reasoning round.
 model TestTrackerVr {
   id                  BigInt             @id @default(autoincrement())
   questionId          BigInt?
-  question            GsVrQuestion?      @relation(fields: [questionId], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "fk_testTrackerVR_question")
+  question            GsVrQuestion?      @relation(fields: [questionId], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "fk_gsTestTrackerVR_question")
   studentId           BigInt?
   isAnsRight          Boolean?
   isSkipped           Boolean?
   testId              BigInt?
-  test                TestTrackerVrMain? @relation(fields: [testId], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "fk_testTrackerVR_test")
+  test                TestTrackerVrMain? @relation(fields: [testId], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "fk_gsTestTrackerVR_test")
   timeSpentOnQuestion Decimal?           @db.Decimal(10, 2)
   chosenOption        String?            @db.VarChar(10)
   correctOption       String?            @db.VarChar(10)
@@ -757,10 +757,10 @@ model TestTrackerVr {
   flaggedUnclear      Boolean            @default(false)
   flaggedUnclearAt    DateTime?          @db.Timestamptz(3)
 
-  @@index([questionId], map: "idx_testTrackerVR_questionId")
-  @@index([testId], map: "idx_testTrackerVR_testId")
-  @@index([studentId], map: "idx_testTrackerVR_studentId")
-  @@map("testTrackerVR")
+  @@index([questionId], map: "idx_gsTestTrackerVR_questionId")
+  @@index([testId], map: "idx_gsTestTrackerVR_testId")
+  @@index([studentId], map: "idx_gsTestTrackerVR_studentId")
+  @@map("gsTestTrackerVR")
 }
 
 /// A school, created by a Product Director (migration 036). Its School Admin,
@@ -962,8 +962,8 @@ model MockTestGs {
   finalResults MockTestFinalResult[]
   access       MockTestAccess[]
 
-  @@index([programmeCode, approvedByAdmin, testDate], map: "mockTestGs_programme_approved_testDate_idx")
-  @@map("mockTestGs")
+  @@index([programmeCode, approvedByAdmin, testDate], map: "gsMockTest_programme_approved_testDate_idx")
+  @@map("gsMockTest")
 }
 
 /// One section of a set. durationMinutes is set by the admin; a set's time
@@ -986,7 +986,7 @@ model MockTestGsSection {
 
   @@unique([testId, setNo, subject, part])
   @@unique([testId, setNo, sectionOrder])
-  @@map("mockTestGsSection")
+  @@map("gsMockTestSection")
 }
 
 /// The comprehension passage of a set (one per set).
@@ -1002,7 +1002,7 @@ model MockTestGsComp {
 
   @@unique([testId, setNo])
   @@unique([id, testId, setNo])
-  @@map("mockTestGsComp")
+  @@map("gsMockTestComp")
 }
 
 /// One question of a mock paper, in order within its section.
@@ -1013,10 +1013,10 @@ model MockTestGsQuestion {
   subject        String
   /// The section part it is sat in: (questionOrder - 1) / 8 + 1 for NON_VERBAL, else 1.
   part           Int               @default(1) @db.SmallInt
-  section        MockTestGsSection @relation(fields: [testId, setNo, subject, part], references: [testId, setNo, subject, part], onDelete: Cascade, map: "mockTestGsQuestion_section_fkey")
+  section        MockTestGsSection @relation(fields: [testId, setNo, subject, part], references: [testId, setNo, subject, part], onDelete: Cascade, map: "gsMockTestQuestion_section_fkey")
   /// The set's passage; English questions only.
   compId         BigInt?
-  comp           MockTestGsComp?   @relation(fields: [compId, testId, setNo], references: [id, testId, setNo], onDelete: Cascade, map: "mockTestGsQuestion_comp_fkey")
+  comp           MockTestGsComp?   @relation(fields: [compId, testId, setNo], references: [id, testId, setNo], onDelete: Cascade, map: "gsMockTestQuestion_comp_fkey")
   questionOrder  Int               @db.SmallInt
   topic          String?
   subTopic       String?
@@ -1040,7 +1040,7 @@ model MockTestGsQuestion {
 
   @@unique([testId, setNo, subject, questionOrder])
   @@index([compId])
-  @@map("mockTestGsQuestion")
+  @@map("gsMockTestQuestion")
 }
 
 /// A student sitting one set. Unique per paper, student and set: no retakes.
@@ -1062,7 +1062,7 @@ model MockTestAttempt {
 
   @@unique([testId, studentId, setNo])
   @@index([studentId, startedAt])
-  @@map("mockTestAttempt")
+  @@map("gsMockTestAttempt")
 }
 
 /// One section of a sitting. endsAt is the deadline the server enforces.
@@ -1084,7 +1084,7 @@ model MockTestSectionAttempt {
   results MockTestResult[]
 
   @@unique([attemptId, sectionId])
-  @@map("mockTestSectionAttempt")
+  @@map("gsMockTestSectionAttempt")
 }
 
 /// One answer within a mock section.
@@ -1110,7 +1110,7 @@ model MockTestResult {
 
   @@unique([sectionAttemptId, questionId])
   @@index([studentId, questionId])
-  @@map("mockTestResults")
+  @@map("gsMockTestResults")
 }
 
 /// The student's total for a whole mock paper.
@@ -1125,7 +1125,7 @@ model MockTestFinalResult {
   completedAt   DateTime    @default(now()) @db.Timestamptz(3)
 
   @@unique([testId, studentId])
-  @@map("mockTestFinalResult")
+  @@map("gsMockTestFinalResult")
 }
 
 /// A student's right to sit one mock paper (migration 053). Granted by an
@@ -1146,5 +1146,5 @@ model MockTestAccess {
 
   @@unique([testId, studentId])
   @@index([studentId])
-  @@map("mockTestAccess")
+  @@map("gsMockTestAccess")
 }

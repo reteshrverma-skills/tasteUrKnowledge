@@ -8,19 +8,19 @@ import { prisma } from "@/lib/prisma";
  */
 const PRACTICE_ROWS = Prisma.sql`
               SELECT m."testStartTime" AS started, q."timeSpentOnQuestion" AS secs, m."studentId"
-                FROM "testTrackerEnglish" q JOIN "testTrackerEnglishMain" m ON m."id" = q."testId"
+                FROM "gsTestTrackerEnglish" q JOIN "gsTestTrackerEnglishMain" m ON m."id" = q."testId"
               UNION ALL
               SELECT m."testStartTime", m."passageReadSeconds", m."studentId"
-                FROM "testTrackerEnglishMain" m
+                FROM "gsTestTrackerEnglishMain" m
               UNION ALL
               SELECT m."testStartTime", q."timeSpentOnQuestion", m."studentId"
-                FROM "testTrackerMath" q JOIN "testTrackerMathMain" m ON m."id" = q."testId"
+                FROM "gsTestTrackerMath" q JOIN "gsTestTrackerMathMain" m ON m."id" = q."testId"
               UNION ALL
               SELECT m."testStartTime" AT TIME ZONE 'UTC', q."timeSpentOnQuestion", m."studentId"
-                FROM "testTrackerVR" q JOIN "testTrackerVRMain" m ON m."id" = q."testId"
+                FROM "gsTestTrackerVR" q JOIN "gsTestTrackerVRMain" m ON m."id" = q."testId"
               UNION ALL
               SELECT m."testStartTime", q."timeSpentOnQuestion", m."studentId"
-                FROM "testTrackerNvr" q JOIN "testTrackerNvrMain" m ON m."id" = q."testId"`;
+                FROM "gsTestTrackerNvr" q JOIN "gsTestTrackerNvrMain" m ON m."id" = q."testId"`;
 
 /**
  * Figures for the Product Director's statistics page (/director): accounts

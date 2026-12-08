@@ -131,10 +131,10 @@ export async function timeSpentBySubject(
           COALESCE(m."passageReadSeconds", 0)
             + COALESCE((
                 SELECT SUM(q."timeSpentOnQuestion")
-                  FROM "testTrackerEnglish" q
+                  FROM "gsTestTrackerEnglish" q
                  WHERE q."testId" = m."id"
               ), 0) AS secs
-          FROM "testTrackerEnglishMain" m
+          FROM "gsTestTrackerEnglishMain" m
          WHERE m."studentId" = ${studentId}
       ) t`,
     prisma.$queryRaw<Bucketed[]>`
@@ -148,10 +148,10 @@ export async function timeSpentBySubject(
           m."testStartTime" AS started,
           COALESCE((
             SELECT SUM(q."timeSpentOnQuestion")
-              FROM "testTrackerMath" q
+              FROM "gsTestTrackerMath" q
              WHERE q."testId" = m."id"
           ), 0) AS secs
-          FROM "testTrackerMathMain" m
+          FROM "gsTestTrackerMathMain" m
          WHERE m."studentId" = ${studentId}
       ) t`,
     // VR's testStartTime has no time zone. Prisma writes it as UTC, so it is
@@ -167,10 +167,10 @@ export async function timeSpentBySubject(
           m."testStartTime" AT TIME ZONE 'UTC' AS started,
           COALESCE((
             SELECT SUM(q."timeSpentOnQuestion")
-              FROM "testTrackerVR" q
+              FROM "gsTestTrackerVR" q
              WHERE q."testId" = m."id"
           ), 0) AS secs
-          FROM "testTrackerVRMain" m
+          FROM "gsTestTrackerVRMain" m
          WHERE m."studentId" = ${studentId}
       ) t`,
     prisma.$queryRaw<Bucketed[]>`
@@ -184,10 +184,10 @@ export async function timeSpentBySubject(
           m."testStartTime" AS started,
           COALESCE((
             SELECT SUM(q."timeSpentOnQuestion")
-              FROM "testTrackerNvr" q
+              FROM "gsTestTrackerNvr" q
              WHERE q."testId" = m."id"
           ), 0) AS secs
-          FROM "testTrackerNvrMain" m
+          FROM "gsTestTrackerNvrMain" m
          WHERE m."studentId" = ${studentId}
       ) t`,
   ]);
@@ -304,9 +304,9 @@ async function scoreRows(
                COUNT(*) FILTER (WHERE q."isAnsRight") AS correct,
                COUNT(*) FILTER (WHERE m."testStartTime" < ${before}) AS prev_total,
                COUNT(*) FILTER (WHERE m."testStartTime" < ${before} AND q."isAnsRight") AS prev_correct
-          FROM "testTrackerEnglish" q
+          FROM "gsTestTrackerEnglish" q
           JOIN "gsEnglishQuestions" gq ON gq."id" = q."questionId"
-          JOIN "testTrackerEnglishMain" m ON m."id" = q."testId"
+          JOIN "gsTestTrackerEnglishMain" m ON m."id" = q."testId"
          WHERE q."studentId" = ${studentId}
            AND btrim(COALESCE(gq."typeOfQuestion", q."topic", '')) <> ''
          GROUP BY 1`;
@@ -320,9 +320,9 @@ async function scoreRows(
                COUNT(*) FILTER (WHERE q."isAnsRight") AS correct,
                COUNT(*) FILTER (WHERE m."testStartTime" < ${before}) AS prev_total,
                COUNT(*) FILTER (WHERE m."testStartTime" < ${before} AND q."isAnsRight") AS prev_correct
-          FROM "testTrackerMath" q
+          FROM "gsTestTrackerMath" q
           JOIN "gsMathsQuestions" gq ON gq."id" = q."questionId"
-          JOIN "testTrackerMathMain" m ON m."id" = q."testId"
+          JOIN "gsTestTrackerMathMain" m ON m."id" = q."testId"
          WHERE q."studentId" = ${studentId}
            AND gq."subTopic" IS NOT NULL
          GROUP BY gq."subTopic"`;
@@ -337,9 +337,9 @@ async function scoreRows(
                COUNT(*) FILTER (WHERE q."isAnsRight") AS correct,
                COUNT(*) FILTER (WHERE m."testStartTime" AT TIME ZONE 'UTC' < ${before}) AS prev_total,
                COUNT(*) FILTER (WHERE m."testStartTime" AT TIME ZONE 'UTC' < ${before} AND q."isAnsRight") AS prev_correct
-          FROM "testTrackerVR" q
+          FROM "gsTestTrackerVR" q
           JOIN "gsVRQuestions" gq ON gq."id" = q."questionId"
-          JOIN "testTrackerVRMain" m ON m."id" = q."testId"
+          JOIN "gsTestTrackerVRMain" m ON m."id" = q."testId"
          WHERE q."studentId" = ${studentId}
            AND gq."subTopic" IS NOT NULL
          GROUP BY gq."topic", gq."subTopic"`;
@@ -353,9 +353,9 @@ async function scoreRows(
                COUNT(*) FILTER (WHERE q."isAnsRight") AS correct,
                COUNT(*) FILTER (WHERE m."testStartTime" < ${before}) AS prev_total,
                COUNT(*) FILTER (WHERE m."testStartTime" < ${before} AND q."isAnsRight") AS prev_correct
-          FROM "testTrackerNvr" q
+          FROM "gsTestTrackerNvr" q
           JOIN "gsNvrQuestions" gq ON gq."id" = q."questionId"
-          JOIN "testTrackerNvrMain" m ON m."id" = q."testId"
+          JOIN "gsTestTrackerNvrMain" m ON m."id" = q."testId"
          WHERE q."studentId" = ${studentId}
          GROUP BY gq."topic", gq."subTopic"`;
   }
@@ -498,9 +498,9 @@ async function testRows(
                m."stage" AS level,
                COUNT(q."id") AS total,
                COUNT(q."id") FILTER (WHERE q."isAnsRight") AS correct
-          FROM "testTrackerEnglishMain" m
+          FROM "gsTestTrackerEnglishMain" m
           LEFT JOIN "gsEnglishComp" c ON c."id" = m."gsEngCompId"
-          LEFT JOIN "testTrackerEnglish" q ON q."testId" = m."id"
+          LEFT JOIN "gsTestTrackerEnglish" q ON q."testId" = m."id"
          WHERE m."studentId" = ${studentId}
          GROUP BY m."id", c."label"
          ORDER BY m."testStartTime" DESC`;
@@ -511,8 +511,8 @@ async function testRows(
                m."stage" AS level,
                COUNT(q."id") AS total,
                COUNT(q."id") FILTER (WHERE q."isAnsRight") AS correct
-          FROM "testTrackerMathMain" m
-          LEFT JOIN "testTrackerMath" q ON q."testId" = m."id"
+          FROM "gsTestTrackerMathMain" m
+          LEFT JOIN "gsTestTrackerMath" q ON q."testId" = m."id"
          WHERE m."studentId" = ${studentId}
          GROUP BY m."id"
          ORDER BY m."testStartTime" DESC`;
@@ -523,8 +523,8 @@ async function testRows(
                m."stage" AS level,
                COUNT(q."id") AS total,
                COUNT(q."id") FILTER (WHERE q."isAnsRight") AS correct
-          FROM "testTrackerVRMain" m
-          LEFT JOIN "testTrackerVR" q ON q."testId" = m."id"
+          FROM "gsTestTrackerVRMain" m
+          LEFT JOIN "gsTestTrackerVR" q ON q."testId" = m."id"
          WHERE m."studentId" = ${studentId}
          GROUP BY m."id"
          ORDER BY m."testStartTime" DESC`;
@@ -535,8 +535,8 @@ async function testRows(
                m."stage" AS level,
                COUNT(q."id") AS total,
                COUNT(q."id") FILTER (WHERE q."isAnsRight") AS correct
-          FROM "testTrackerNvrMain" m
-          LEFT JOIN "testTrackerNvr" q ON q."testId" = m."id"
+          FROM "gsTestTrackerNvrMain" m
+          LEFT JOIN "gsTestTrackerNvr" q ON q."testId" = m."id"
          WHERE m."studentId" = ${studentId}
          GROUP BY m."id"
          ORDER BY m."testStartTime" DESC`;

@@ -65,30 +65,30 @@ DECLARE
     v_comp BIGINT;
 BEGIN
     SELECT "id" INTO v_test
-      FROM public."mockTestGs"
+      FROM public."gsMockTest"
      WHERE "name" = {q(paper['name'])} AND "programmeCode" = {q(paper['programmeCode'])}
      ORDER BY "id" LIMIT 1;
 
     IF v_test IS NULL THEN
-        INSERT INTO public."mockTestGs" ("name", "stage", "programmeCode", "testDate", "availableDays", "breakMinutes", "approvedByAdmin")
+        INSERT INTO public."gsMockTest" ("name", "stage", "programmeCode", "testDate", "availableDays", "breakMinutes", "approvedByAdmin")
         VALUES ({q(paper['name'])}, {q(paper['stage'])}, {q(paper['programmeCode'])}, CURRENT_DATE, 7, 15, FALSE)
         RETURNING "id" INTO v_test;
     END IF;
 
-    IF EXISTS (SELECT 1 FROM public."mockTestGsSection" WHERE "testId" = v_test AND "setNo" = {set_no}) THEN
+    IF EXISTS (SELECT 1 FROM public."gsMockTestSection" WHERE "testId" = v_test AND "setNo" = {set_no}) THEN
         RAISE NOTICE '{paper['name']} set {set_no} is already loaded (paper id %); nothing inserted.', v_test;
         RETURN;
     END IF;
 
-    INSERT INTO public."mockTestGsSection" ("testId", "setNo", "subject", "part", "sectionOrder", "durationMinutes")
+    INSERT INTO public."gsMockTestSection" ("testId", "setNo", "subject", "part", "sectionOrder", "durationMinutes")
     VALUES
 {sections};
 
-    INSERT INTO public."mockTestGsComp" ("testId", "setNo", "label", "compStory")
+    INSERT INTO public."gsMockTestComp" ("testId", "setNo", "label", "compStory")
     VALUES (v_test, {set_no}, {q(d['comp']['label'])}, {q(d['comp']['compStory'])})
     RETURNING "id" INTO v_comp;
 
-    INSERT INTO public."mockTestGsQuestion" ({", ".join(cols)})
+    INSERT INTO public."gsMockTestQuestion" ({", ".join(cols)})
     VALUES
 {(","+chr(10)).join(rows)};
 
@@ -97,8 +97,8 @@ END
 $do$;
 
 -- Check what was loaded:
--- SELECT "subject", count(*) FROM public."mockTestGsQuestion" q
---   JOIN public."mockTestGs" t ON t."id" = q."testId"
+-- SELECT "subject", count(*) FROM public."gsMockTestQuestion" q
+--   JOIN public."gsMockTest" t ON t."id" = q."testId"
 --  WHERE t."name" = {q(paper['name'])} AND q."setNo" = {set_no} GROUP BY "subject";
 """
 out.write_text(sql, encoding="utf-8")

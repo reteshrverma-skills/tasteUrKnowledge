@@ -27,28 +27,28 @@ export async function dailyProgress(studentId: number): Promise<SubjectDaily[]> 
     prisma.$queryRaw<Row[]>`
       SELECT to_char((m."testStartTime" AT TIME ZONE ${TZ})::date, 'YYYY-MM-DD') AS day,
              COUNT(*) AS attempted, COUNT(*) FILTER (WHERE q."isAnsRight") AS right
-        FROM "testTrackerEnglish" q JOIN "testTrackerEnglishMain" m ON m."id" = q."testId"
+        FROM "gsTestTrackerEnglish" q JOIN "gsTestTrackerEnglishMain" m ON m."id" = q."testId"
        WHERE q."studentId" = ${studentId}
          AND (m."testStartTime" AT TIME ZONE ${TZ})::date >= ${from}::date
        GROUP BY 1`,
     prisma.$queryRaw<Row[]>`
       SELECT to_char((m."testStartTime" AT TIME ZONE ${TZ})::date, 'YYYY-MM-DD') AS day,
              COUNT(*) AS attempted, COUNT(*) FILTER (WHERE q."isAnsRight") AS right
-        FROM "testTrackerMath" q JOIN "testTrackerMathMain" m ON m."id" = q."testId"
+        FROM "gsTestTrackerMath" q JOIN "gsTestTrackerMathMain" m ON m."id" = q."testId"
        WHERE q."studentId" = ${studentId}
          AND (m."testStartTime" AT TIME ZONE ${TZ})::date >= ${from}::date
        GROUP BY 1`,
     prisma.$queryRaw<Row[]>`
       SELECT to_char(((m."testStartTime" AT TIME ZONE 'UTC') AT TIME ZONE ${TZ})::date, 'YYYY-MM-DD') AS day,
              COUNT(*) AS attempted, COUNT(*) FILTER (WHERE q."isAnsRight") AS right
-        FROM "testTrackerVR" q JOIN "testTrackerVRMain" m ON m."id" = q."testId"
+        FROM "gsTestTrackerVR" q JOIN "gsTestTrackerVRMain" m ON m."id" = q."testId"
        WHERE q."studentId" = ${studentId}
          AND ((m."testStartTime" AT TIME ZONE 'UTC') AT TIME ZONE ${TZ})::date >= ${from}::date
        GROUP BY 1`,
     prisma.$queryRaw<Row[]>`
       SELECT to_char((m."testStartTime" AT TIME ZONE ${TZ})::date, 'YYYY-MM-DD') AS day,
              COUNT(*) AS attempted, COUNT(*) FILTER (WHERE q."isAnsRight") AS right
-        FROM "testTrackerNvr" q JOIN "testTrackerNvrMain" m ON m."id" = q."testId"
+        FROM "gsTestTrackerNvr" q JOIN "gsTestTrackerNvrMain" m ON m."id" = q."testId"
        WHERE q."studentId" = ${studentId}
          AND (m."testStartTime" AT TIME ZONE ${TZ})::date >= ${from}::date
        GROUP BY 1`,
