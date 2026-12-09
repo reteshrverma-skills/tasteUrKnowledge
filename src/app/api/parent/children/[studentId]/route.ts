@@ -4,6 +4,7 @@ import { endAllSessions, getSessionOrThrow, hashPassword } from "@/lib/auth";
 import { ownsManagedChild, passwordProblem } from "@/lib/parent";
 import { deleteChild, parseDeleteMode } from "@/lib/child-delete";
 import { validProgrammeCode } from "@/lib/programme";
+import { NICKNAME_HINT, NICKNAME_TAKEN, isNicknameClash, nicknameTaken, normaliseNickname } from "@/lib/nickname";
 
 function text(value: unknown): string | null {
   return typeof value === "string" && value.trim() ? value.trim() : null;
@@ -44,6 +45,15 @@ export async function PUT(
         { error: "First name and last name are required" },
         { status: 400 }
       );
+    }
+
+    // Blank clears it; anyone else holding it (ignoring case) blocks the save.
+    const nickName = normaliseNickname(body.nickName);
+    if (nickName === null) {
+      return NextResponse.json({ error: `Nickname: ${NICKNAME_HINT}` }, { status: 400 });
+    }
+    if (nickName && (await nicknameTaken(nickName, studentId))) {
+      return NextResponse.json({ error: NICKNAME_TAKEN }, { status: 400 });
     }
 
     const studentYear = text(body.studentYear);
@@ -96,6 +106,7 @@ export async function PUT(
         fName,
         mName: text(body.mName),
         lName,
+        nickName: nickName || null,
         isActive: body.isActive !== false,
         ...(profilePassword ? { profilePassword } : {}),
         ...(programmeCode ? { programmeCode } : {}),
@@ -108,6 +119,9 @@ export async function PUT(
 
     return NextResponse.json({ success: true }, { status: 200 });
   } catch (error) {
+    if (isNicknameClash(error)) {
+      return NextResponse.json({ error: NICKNAME_TAKEN }, { status: 400 });
+    }
     console.error("Update child profile error:", error);
     if (error instanceof Error && error.message === "Unauthorized") {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });

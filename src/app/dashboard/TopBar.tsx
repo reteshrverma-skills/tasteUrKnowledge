@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { studentCallName } from "@/lib/nickname-rules";
 import { BrandLogo } from "@/components/BrandLogo";
 import { LogoutButton } from "@/components/LogoutButton";
 import { getSession } from "@/lib/auth";
@@ -20,10 +21,10 @@ export async function StudentTopBar() {
   const profile = session
     ? await prisma.userProfile.findUnique({
         where: { id: session.userId },
-        select: { fName: true, profileName: true },
+        select: { fName: true, nickName: true, profileName: true },
       })
     : null;
-  const initial = (profile?.fName?.trim() || profile?.profileName || "S").charAt(0).toUpperCase();
+  const initial = (profile ? studentCallName(profile) : "S").charAt(0).toUpperCase();
   const senior = isSeniorStudent(session);
 
   return (

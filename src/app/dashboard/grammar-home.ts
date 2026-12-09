@@ -1,8 +1,9 @@
 import { cache } from "react";
+import { studentCallName, studentFullName, studentHandle } from "@/lib/nickname-rules";
 import { prisma } from "@/lib/prisma";
 import type { Session } from "@/lib/auth";
 import { programmeOf } from "@/lib/programme";
-import { APPROVED_COMP, SUBJECT_ORDER, displayName } from "@/lib/english";
+import { APPROVED_COMP, SUBJECT_ORDER } from "@/lib/english";
 import { MATHS_SUBJECT_NAME } from "@/lib/maths";
 import { NVR_SUBJECT_NAME } from "@/lib/nvr";
 import { isVrSubject } from "@/lib/vr";
@@ -101,7 +102,7 @@ export const loadGrammarCard = cache(async (session: Session | null): Promise<Pr
     session
       ? prisma.userProfile.findUnique({
           where: { id: session.userId },
-          select: { fName: true, mName: true, lName: true, profileName: true },
+          select: { fName: true, mName: true, lName: true, nickName: true, profileName: true },
         })
       : null,
     pupilSchoolFor(session),
@@ -109,12 +110,18 @@ export const loadGrammarCard = cache(async (session: Session | null): Promise<Pr
     student ? answerCounts(session!.userId) : Promise.resolve(null),
   ]);
 
-  const studentName = profile ? displayName(profile) : "Student";
+  // Nickname when the parent set one, otherwise the first name.
+  const studentName = profile ? studentCallName(profile) : "Student";
+
+  // Students' card: full name, with the nickname as the @handle.
+  const studentCard = student && profile;
 
   return {
-    name: pupilSchool?.person ?? studentName,
+    name: studentCard ? studentFullName(profile) : pupilSchool?.person ?? studentName,
     subtitle: pupilSchool ? pupilSchool.schoolName : "Grammar School 11+ student",
-    userId: profile?.profileName ?? session?.profileName ?? "",
+    userId: studentCard
+      ? studentHandle(profile) || session?.profileName || ""
+      : profile?.profileName ?? session?.profileName ?? "",
     stats: [
       // Per subject: questions answered and the share answered right.
       ...SUBJECT_ORDER.map((name) => {

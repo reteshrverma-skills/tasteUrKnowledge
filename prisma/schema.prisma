@@ -34,6 +34,11 @@ model UserProfile {
   lName            String?
   /// Login user id
   profileName      String    @unique
+  /// A student's nickname, set by their parent (migration 071). Shown on the
+  /// child's own screens in place of the first name. Unique ignoring case:
+  /// enforced by the index userProfile_nickName_lower_key on lower("nickName"),
+  /// which Prisma cannot describe, and checked in src/lib/nickname.ts.
+  nickName         String?   @db.VarChar(20)
   /// Login email, lower-case and unique (migration 044). Anyone but a student
   /// can sign in with it instead of profileName; always null for a STUDENT.
   /// Written alongside userPersonalDetails.emailAddress, the contact email.

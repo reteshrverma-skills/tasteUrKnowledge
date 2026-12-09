@@ -5,6 +5,7 @@ import { normaliseProfileName, passcodeProblem, passwordProblem } from "@/lib/pa
 import { defaultEntitlementsForYear } from "@/lib/student";
 import { validCountryCode } from "@/lib/countries";
 import { DEFAULT_PROGRAMME, validProgrammeCode } from "@/lib/programme";
+import { NICKNAME_HINT, NICKNAME_TAKEN, isNicknameClash, nicknameTaken, normaliseNickname } from "@/lib/nickname";
 
 function text(value: unknown): string | null {
   return typeof value === "string" && value.trim() ? value.trim() : null;
@@ -37,6 +38,14 @@ export async function POST(request: NextRequest) {
         { error: "First name and last name are required" },
         { status: 400 }
       );
+    }
+
+    const nickName = normaliseNickname(body.nickName);
+    if (nickName === null) {
+      return NextResponse.json({ error: `Nickname: ${NICKNAME_HINT}` }, { status: 400 });
+    }
+    if (nickName && (await nicknameTaken(nickName))) {
+      return NextResponse.json({ error: NICKNAME_TAKEN }, { status: 400 });
     }
 
     const loginId = normaliseProfileName(body.profileName);
@@ -124,6 +133,7 @@ export async function POST(request: NextRequest) {
         fName,
         mName: text(body.mName),
         lName,
+        nickName: nickName || null,
         profileName: loginId,
         profilePassword,
         ...(wantsPasscode ? { profilePasscode: await hashPassword(body.passcode) } : {}),
@@ -146,6 +156,9 @@ export async function POST(request: NextRequest) {
 
     return NextResponse.json({ success: true, child }, { status: 201 });
   } catch (error) {
+    if (isNicknameClash(error)) {
+      return NextResponse.json({ error: NICKNAME_TAKEN }, { status: 400 });
+    }
     console.error("Create child profile error:", error);
     if (error instanceof Error && error.message === "Unauthorized") {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });

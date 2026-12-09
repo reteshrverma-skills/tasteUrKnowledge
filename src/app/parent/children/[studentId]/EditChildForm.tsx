@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import type { ProgrammeOption, YearOption } from "../AddChildForm";
+import { NicknameField } from "../NicknameField";
 
 const inputClass =
   "w-full px-3 py-2 bg-surface border border-line-strong rounded-lg text-sm text-ink focus:outline-none focus:border-brand focus:ring-1 focus:ring-brand";
@@ -11,6 +12,7 @@ export interface EditChildInitial {
   fName: string;
   mName: string;
   lName: string;
+  nickName: string;
   studentYear: string;
   programmeCode: string;
   isActive: boolean;
@@ -113,6 +115,17 @@ export function EditChildForm({
           <input type="text" name="lName" value={form.lName} onChange={handleChange} required className={inputClass} />
         </div>
       </div>
+
+      <NicknameField
+        value={form.nickName}
+        onChange={(nickName) => {
+          setForm((prev) => ({ ...prev, nickName }));
+          setSaved(false);
+        }}
+        childId={studentId}
+        original={initial.nickName}
+        inputClass={inputClass}
+      />
 
       <div>
         <label className="block text-sm font-semibold text-ink-soft mb-1">School year</label>

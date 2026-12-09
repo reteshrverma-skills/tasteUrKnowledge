@@ -1,8 +1,8 @@
 import Link from "next/link";
+import { studentCallName, studentFullName, studentHandle } from "@/lib/nickname-rules";
 import { cache } from "react";
 import { prisma } from "@/lib/prisma";
 import type { ProfileCardData } from "./grammar-home";
-import { displayName } from "@/lib/english";
 import type { Session } from "@/lib/auth";
 import { studentChoices, subjectsFor } from "@/lib/senior-subjects";
 import {
@@ -49,6 +49,7 @@ export const loadSeniorHome = cache(async (session: Session) => {
       fName: true,
       mName: true,
       lName: true,
+      nickName: true,
       profileName: true,
       programme: { select: { code: true, name: true } },
     },
@@ -62,23 +63,28 @@ export const loadSeniorHome = cache(async (session: Session) => {
     if (board) boardByName.set(subject.name, `${board.name} · ${board.specCode}`);
   }
 
-  const name = profile ? displayName(profile) : "Student";
+  // Nickname when the parent set one, otherwise the first name.
+  const name = profile ? studentCallName(profile) : "Student";
   const programmeName = profile?.programme.name ?? session.programme;
   // Only the subjects the student chose on My Profile.
   const subjects = (SUBJECTS[profile?.programme.code ?? session.programme] ?? SUBJECTS.GCSE).filter(
     (s) => boardByName.has(s.name)
   );
+  // Students' card: full name, with the nickname as the @handle.
+  const studentCard = session.userType === "STUDENT" && profile;
   const card: ProfileCardData = {
-    name,
+    name: studentCard ? studentFullName(profile) : name,
     subtitle: `${programmeName} student`,
-    userId: profile?.profileName ?? session.profileName,
+    userId: studentCard
+      ? studentHandle(profile) || session.profileName
+      : profile?.profileName ?? session.profileName,
     stats: [
       { label: "Practice sessions", value: "0" },
       { label: "Questions answered", value: "0" },
       { label: "Subjects chosen", value: String(boardByName.size) },
     ],
   };
-  return { card, firstName: profile?.fName?.trim() || name, programmeName, subjects, boardByName };
+  return { card, firstName: name, programmeName, subjects, boardByName };
 });
 
 export async function SeniorHome({ session }: { session: Session }) {

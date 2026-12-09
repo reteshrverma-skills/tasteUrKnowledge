@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
+import { NicknameField } from "./NicknameField";
 
 export interface YearOption {
   id: string;
@@ -16,6 +17,7 @@ const EMPTY = {
   fName: "",
   mName: "",
   lName: "",
+  nickName: "",
   profileName: "",
   password: "",
   confirmPassword: "",
@@ -141,6 +143,12 @@ export function AddChildForm({
           <input type="text" name="lName" value={form.lName} onChange={handleChange} required className={inputClass} />
         </div>
       </div>
+
+      <NicknameField
+        value={form.nickName}
+        onChange={(nickName) => setForm((prev) => ({ ...prev, nickName }))}
+        inputClass={inputClass}
+      />
 
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
         <div>
