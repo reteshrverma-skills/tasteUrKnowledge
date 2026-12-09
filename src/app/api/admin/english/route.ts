@@ -17,7 +17,7 @@ const compInclude = {
 
 /**
  * Comprehensions, optionally narrowed to one year with `?yearId=`.
- * gsEnglishComp stores the year by name, so the id is resolved first.
+ * gsQuestionsEnglishComp stores the year by name, so the id is resolved first.
  */
 export async function GET(request: NextRequest) {
   try {

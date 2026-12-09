@@ -80,7 +80,7 @@ export async function GET(
     const questions = await prisma.gsEnglishQuestion.findMany({
       where: { id: { in: ids } },
       select: questionPublicSelect,
-      // gsEnglishQuestions has no explicit order column; ids ascend in the
+      // gsQuestionsEnglish has no explicit order column; ids ascend in the
       // sequence the questions were added, which follows the passage.
       orderBy: { id: "asc" },
     });

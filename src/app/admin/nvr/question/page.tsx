@@ -11,7 +11,7 @@ import { AnswerGif } from "@/app/dashboard/subject/AnswerGif";
 import { QuestionEditor } from "./QuestionEditor";
 
 /**
- * One Non-Verbal question looked up by its gsNvrQuestions id: the question as
+ * One Non-Verbal question looked up by its gsQuestionsNVR id: the question as
  * a child sees it, the answer key and explanations, and its stage and correct
  * answer, which the admin can change here.
  */

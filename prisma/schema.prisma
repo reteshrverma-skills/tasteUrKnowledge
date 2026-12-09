@@ -315,8 +315,8 @@ model GsEnglishComp {
   programmeCode String    @default("GRAMMAR")
   programme     Programme @relation(fields: [programmeCode], references: [code], onUpdate: Cascade, onDelete: Restrict)
 
-  @@index([programmeCode, subjectName, stage], map: "gsEnglishComp_programme_subject_level_idx")
-  @@map("gsEnglishComp")
+  @@index([programmeCode, subjectName, stage], map: "gsQuestionsEnglishComp_programme_subject_level_idx")
+  @@map("gsQuestionsEnglishComp")
 }
 
 /// Questions hanging off a comprehension - selecting a comp shows all of these.
@@ -340,7 +340,7 @@ model GsEnglishQuestion {
   trackerRows    TestTrackerEnglish[]
 
   @@index([gsEngCompId])
-  @@map("gsEnglishQuestions")
+  @@map("gsQuestionsEnglish")
 }
 
 /// Standalone Maths MCQs, picked by subTopic + stage.
@@ -389,9 +389,9 @@ model GsMathsQuestion {
 
   @@index([subTopic, stage])
   @@index([topic])
-  @@index([programmeCode, subTopic, stage], map: "gsMathsQuestions_programme_subTopic_level_idx")
-  @@index([programmeCode, topic, stage], map: "gsMathsQuestions_programme_topic_level_idx")
-  @@map("gsMathsQuestions")
+  @@index([programmeCode, subTopic, stage], map: "gsQuestionsMaths_programme_subTopic_level_idx")
+  @@index([programmeCode, topic, stage], map: "gsQuestionsMaths_programme_topic_level_idx")
+  @@map("gsQuestionsMaths")
 }
 
 /// Non-Verbal Reasoning questions.
@@ -408,7 +408,7 @@ model GsNvrQuestion {
   topic          String
   subTopic       String
   /// "Mirror image", "Quarter turn", "Sequence"... Same column name as
-  /// gsEnglishQuestions, so the parent report groups by skill here too.
+  /// gsQuestionsEnglish, so the parent report groups by skill here too.
   typeOfQuestion String
   stage          String
   quest          String
@@ -428,7 +428,7 @@ model GsNvrQuestion {
   /// The "why", for a parent going through a wrong answer.
   ansExplain   String?
   /// Why each wrong option is wrong, shown when that option was chosen -
-  /// the same columns as gsVRQuestions (migration 029).
+  /// the same columns as gsQuestionsVR (migration 029).
   whyWrongA    String?
   whyWrongB    String?
   whyWrongC    String?
@@ -460,12 +460,12 @@ model GsNvrQuestion {
   programmeCode String    @default("GRAMMAR")
   programme     Programme @relation(fields: [programmeCode], references: [code], onUpdate: Cascade, onDelete: Restrict)
 
-  @@index([topic, stage], map: "gsNvrQuestions_topic_level_idx")
-  @@index([subTopic, stage], map: "gsNvrQuestions_subTopic_level_idx")
-  @@index([typeOfQuestion], map: "gsNvrQuestions_typeOfQuestion_idx")
-  @@index([programmeCode, topic, stage], map: "gsNvrQuestions_programme_topic_level_idx")
-  @@index([programmeCode, subTopic, stage], map: "gsNvrQuestions_programme_subTopic_level_idx")
-  @@map("gsNvrQuestions")
+  @@index([topic, stage], map: "gsQuestionsNVR_topic_level_idx")
+  @@index([subTopic, stage], map: "gsQuestionsNVR_subTopic_level_idx")
+  @@index([typeOfQuestion], map: "gsQuestionsNVR_typeOfQuestion_idx")
+  @@index([programmeCode, topic, stage], map: "gsQuestionsNVR_programme_topic_level_idx")
+  @@index([programmeCode, subTopic, stage], map: "gsQuestionsNVR_programme_subTopic_level_idx")
+  @@map("gsQuestionsNVR")
 }
 
 /// One row per Non-Verbal Reasoning round; its id identifies the test.
@@ -720,8 +720,8 @@ model GsVrQuestion {
   programmeCode String    @default("GRAMMAR")
   programme     Programme @relation(fields: [programmeCode], references: [code], onUpdate: Cascade, onDelete: Restrict)
 
-  @@index([programmeCode, topic, subTopic, stage], map: "gsVRQuestions_programme_topic_level_idx")
-  @@map("gsVRQuestions")
+  @@index([programmeCode, topic, subTopic, stage], map: "gsQuestionsVR_programme_topic_level_idx")
+  @@map("gsQuestionsVR")
 }
 
 /// One row per Verbal Reasoning round; its id identifies the test.

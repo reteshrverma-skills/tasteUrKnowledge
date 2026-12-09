@@ -237,7 +237,7 @@ async function main() {
   ];
 
   // Create comprehensions and their questions for each subject.
-  // The quiz reads gsEnglishComp / gsEnglishQuestions, which key off the
+  // The quiz reads gsQuestionsEnglishComp / gsQuestionsEnglish, which key off the
   // year and subject *names* rather than a foreign key.
   for (const subject of subjects) {
     for (let dayNum = 1; dayNum <= 3; dayNum++) {

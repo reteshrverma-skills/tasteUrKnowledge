@@ -177,7 +177,7 @@ export function validateQuestions(questions: unknown): string | null {
   return null;
 }
 
-/** Trims a validated draft into the shape gsEnglishQuestions stores. */
+/** Trims a validated draft into the shape gsQuestionsEnglish stores. */
 export function toQuestionData(question: QuestionInput) {
   return {
     quest: question.quest.trim(),

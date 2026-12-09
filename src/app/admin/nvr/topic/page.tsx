@@ -9,7 +9,7 @@ import { FigureScale, OptionFigure, StemFigure } from "@/components/NvrFigures";
 /**
  * Every question in one Non-Verbal topic at one level, laid out like the
  * student's review page with the right answer marked. Each card carries its
- * gsNvrQuestions id so a row can be found in the database.
+ * gsQuestionsNVR id so a row can be found in the database.
  */
 export default async function AdminNvrTopicPage({
   searchParams,
