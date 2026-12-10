@@ -8,6 +8,7 @@ import {
   REVIEW_STATUSES,
   reviewStatusFrom,
   reviewCounts,
+  difficultyCounts,
   reviewFilterOptions,
   reviewQuestions,
   type BankQuestion,
@@ -53,7 +54,10 @@ export default async function AdminReviewPage({ searchParams }: { searchParams: 
   const status = reviewStatusFrom(params.status) ?? (params.status === "reviewed" ? "approved" : "todo");
   const filter: ReviewFilter = { status, stage, topic };
 
-  const counts = await reviewCounts(subject, programme, { stage, topic });
+  const [counts, levels] = await Promise.all([
+    reviewCounts(subject, programme, { stage, topic }),
+    difficultyCounts(subject, programme, { stage, topic }),
+  ]);
   const total = counts[status];
   const pages = Math.max(1, Math.ceil(total / REVIEW_PAGE_SIZE));
   const page = Math.min(Math.max(1, Number.parseInt(params.page ?? "1", 10) || 1), pages);
@@ -88,18 +92,34 @@ export default async function AdminReviewPage({ searchParams }: { searchParams: 
               </Link>
             ))}
           </nav>
-          <nav aria-label="Status" className="flex flex-wrap gap-2">
-            {REVIEW_STATUSES.map((st) => (
-              <Link
-                key={st.key}
-                href={pageHref(subject, { ...filter, status: st.key })}
-                aria-current={st.key === status ? "page" : undefined}
-                className={chip(st.key === status)}
-              >
-                {st.label} ({counts[st.key]})
-              </Link>
-            ))}
-          </nav>
+          <div className="flex flex-col items-end gap-2">
+            <nav aria-label="Status" className="flex flex-wrap gap-2">
+              {REVIEW_STATUSES.map((st) => (
+                <Link
+                  key={st.key}
+                  href={pageHref(subject, { ...filter, status: st.key })}
+                  aria-current={st.key === status ? "page" : undefined}
+                  className={chip(st.key === status)}
+                >
+                  {st.label} ({counts[st.key]})
+                </Link>
+              ))}
+            </nav>
+            <div aria-label="Difficulty" className="flex flex-wrap justify-end gap-2">
+              {[
+                { label: "Easy", n: levels.Easy, cls: "bg-good-tint text-good border-good/30" },
+                { label: "Medium", n: levels.Medium, cls: "bg-fair-tint text-fair border-fair/30" },
+                { label: "Hard", n: levels.Hard, cls: "bg-poor-tint text-poor border-poor/30" },
+                { label: "Remain", n: levels.none, cls: "bg-ground text-ink-soft border-line-strong" },
+              ]
+                .filter((d) => d.label !== "Remain" || d.n > 0)
+                .map((d) => (
+                <span key={d.label} className={`chip chip-lg border tabular ${d.cls}`}>
+                  {d.label} ({d.n})
+                </span>
+              ))}
+            </div>
+          </div>
         </div>
 
         {/* A plain GET form: choosing a stage reloads the topics for it. */}

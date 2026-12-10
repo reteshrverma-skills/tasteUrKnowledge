@@ -73,6 +73,29 @@ export async function reviewCounts(
   return { todo, approved, rejected };
 }
 
+/** How many questions are Easy / Medium / Hard / not set, within the stage and topic chosen. */
+export async function difficultyCounts(
+  subject: ReportSubject,
+  programme: string,
+  f: Omit<ReviewFilter, "status">
+): Promise<Record<DifficultyLevel | "none", number>> {
+  const where = whereOf(programme, f);
+  let rows: { difficultyLevel: string | null; _count: { _all: number } }[];
+  if (subject === "maths") {
+    const r = await prisma.gsMathsQuestion.groupBy({ by: ["difficultyLevel"], where, _count: { _all: true } });
+    rows = r;
+  } else if (subject === "vr") {
+    const r = await prisma.gsVrQuestion.groupBy({ by: ["difficultyLevel"], where, _count: { _all: true } });
+    rows = r;
+  } else {
+    const r = await prisma.gsNvrQuestion.groupBy({ by: ["difficultyLevel"], where, _count: { _all: true } });
+    rows = r;
+  }
+  const counts: Record<DifficultyLevel | "none", number> = { Easy: 0, Medium: 0, Hard: 0, none: 0 };
+  for (const r of rows) counts[difficultyLevelFrom(r.difficultyLevel) ?? "none"] += r._count._all;
+  return counts;
+}
+
 /** The stages, and the topics at the chosen stage, for the filters. */
 export async function reviewFilterOptions(
   subject: ReportSubject,
