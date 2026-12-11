@@ -118,6 +118,9 @@ model UserProfile {
   reviewedMaths    GsMathsQuestion[]        @relation("MathsAdminReview")
   reviewedVr       GsVrQuestion[]           @relation("VrAdminReview")
   reviewedNvr      GsNvrQuestion[]          @relation("NvrAdminReview")
+  /// Word Duels this STUDENT started, and their seats in any duel (migration 073).
+  duelsCreated     GsVrDuel[]               @relation("GsVrDuelCreatedBy")
+  duelSeats        GsVrDuelPlayer[]
 
   /// Grammar School, GCSE or A-Level (migration 032). Every student query
   /// filters on it, so a child only ever sees their own programme's content.
@@ -1152,4 +1155,71 @@ model MockTestAccess {
   @@unique([testId, studentId])
   @@index([studentId])
   @@map("gsMockTestAccess")
+}
+
+/// Word Duel (migration 073): two students answer the same approved Verbal
+/// Synonyms / Antonyms questions in their own time; the higher score wins.
+model GsVrDuel {
+  id            BigInt           @id @default(autoincrement())
+  /// Shared with a friend to join.
+  code          String           @unique(map: "gsVrDuel_code_key") @db.VarChar(6)
+  /// "friend" (joined by code) or "random" (matched by stage).
+  kind          String           @db.VarChar(10)
+  programmeCode String
+  stage         String           @db.VarChar(50)
+  /// gsQuestionsVR ids, in the order both players see them.
+  questionIds   BigInt[]
+  /// "open", "done" or "expired".
+  status        String           @default("open") @db.VarChar(10)
+  createdBy     BigInt?
+  creator       UserProfile?     @relation("GsVrDuelCreatedBy", fields: [createdBy], references: [id], onDelete: SetNull)
+  createdAt     DateTime         @default(now()) @db.Timestamptz(3)
+  expiresAt     DateTime         @db.Timestamptz(3)
+  finishedAt    DateTime?        @db.Timestamptz(3)
+  players       GsVrDuelPlayer[]
+
+  @@index([kind, status, programmeCode, stage], map: "gsVrDuel_match_idx")
+  @@map("gsVrDuel")
+}
+
+/// A seat in a Word Duel: 1 for the creator, 2 for the opponent.
+model GsVrDuelPlayer {
+  id         BigInt           @id @default(autoincrement())
+  duelId     BigInt
+  duel       GsVrDuel         @relation(fields: [duelId], references: [id], onDelete: Cascade)
+  studentId  BigInt
+  student    UserProfile      @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  seat       Int              @db.SmallInt
+  joinedAt   DateTime         @default(now()) @db.Timestamptz(3)
+  /// Null until every question is answered or timed out.
+  finishedAt DateTime?        @db.Timestamptz(3)
+  score      Int              @default(0)
+  correct    Int              @default(0)
+  totalMs    Int              @default(0)
+  answers    GsVrDuelAnswer[]
+
+  @@unique([duelId, seat], map: "gsVrDuelPlayer_duelId_seat_key")
+  @@unique([duelId, studentId], map: "gsVrDuelPlayer_duelId_studentId_key")
+  @@index([studentId], map: "gsVrDuelPlayer_studentId_idx")
+  @@map("gsVrDuelPlayer")
+}
+
+/// One question served to a Word Duel player, timed by the server's clock.
+model GsVrDuelAnswer {
+  id            BigInt         @id @default(autoincrement())
+  playerId      BigInt
+  player        GsVrDuelPlayer @relation(fields: [playerId], references: [id], onDelete: Cascade)
+  questionOrder Int            @db.SmallInt
+  /// gsQuestionsVR id. No foreign key, like the test trackers.
+  questionId    BigInt
+  servedAt      DateTime       @default(now()) @db.Timestamptz(3)
+  answeredAt    DateTime?      @db.Timestamptz(3)
+  /// A-E; null when the time ran out.
+  chosenOption  String?        @db.VarChar(1)
+  isCorrect     Boolean        @default(false)
+  points        Int            @default(0) @db.SmallInt
+  timeMs        Int?
+
+  @@unique([playerId, questionOrder], map: "gsVrDuelAnswer_playerId_questionOrder_key")
+  @@map("gsVrDuelAnswer")
 }

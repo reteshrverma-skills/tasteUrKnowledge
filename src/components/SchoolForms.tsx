@@ -727,3 +727,66 @@ export function ParentLinkForm({ pupil }: { pupil: PupilDetails }) {
     </div>
   );
 }
+
+/**
+ * School Admin only: unlink the pupil from the school or academy. Needs a
+ * linked parent, who takes the pupil over as a home student; their progress
+ * is kept. On success, goes back to the pupil list.
+ */
+export function UnlinkFromSchoolForm({
+  pupil,
+  schoolName,
+  doneHref,
+}: {
+  pupil: PupilDetails & { name: string };
+  schoolName: string;
+  doneHref: string;
+}) {
+  const router = useRouter();
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState("");
+
+  const unlink = async () => {
+    if (
+      !window.confirm(
+        `Unlink ${pupil.name} from ${schoolName}?\n\nThey move to ${pupil.parent?.name}'s parent account as a home student and keep all their progress. ` +
+          "They will leave your pupil list, and the school gets the seat back. Their parent's subscription will apply."
+      )
+    )
+      return;
+    setError("");
+    setSaving(true);
+    try {
+      await sendJson("/api/school/pupils/unlink", { studentId: pupil.studentId }, "POST");
+      router.push(doneHref);
+      router.refresh();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Something went wrong");
+      setSaving(false);
+    }
+  };
+
+  return (
+    <div className="mt-5 pt-4 border-t border-line space-y-3">
+      <h4 className="text-sm font-semibold text-ink">Unlink from {schoolName}</h4>
+      {pupil.parent ? (
+        <>
+          <p className="text-xs text-ink-faint">
+            For a pupil leaving the school. They move to their parent&apos;s account and keep their progress.
+          </p>
+          <button
+            type="button"
+            onClick={unlink}
+            disabled={saving}
+            className="rounded-lg border border-poor/40 px-4 py-2 text-sm font-medium text-poor hover:bg-poor-tint disabled:opacity-50"
+          >
+            {saving ? "Unlinking…" : "Unlink from school"}
+          </button>
+        </>
+      ) : (
+        <p className="text-xs text-ink-faint">Link this pupil&apos;s parent above before unlinking them from the school.</p>
+      )}
+      {error && <p className="text-sm text-poor" role="alert">{error}</p>}
+    </div>
+  );
+}

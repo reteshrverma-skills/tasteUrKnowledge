@@ -2,7 +2,8 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { listPupils } from "@/lib/school";
 import { WelcomeCard } from "@/app/dashboard/StudentHome";
-import { AddPupilForm, EditPupilForm, ParentLinkForm } from "@/components/SchoolForms";
+import { AddPupilForm, EditPupilForm, ParentLinkForm, UnlinkFromSchoolForm } from "@/components/SchoolForms";
+import { prisma } from "@/lib/prisma";
 import { SchoolFrame } from "../SchoolFrame";
 import { schoolAdmin, schoolYears } from "../school-home";
 
@@ -30,7 +31,10 @@ export default async function SchoolPupilsPage({
 
   const { year: requestedYear, edit } = await searchParams;
   const years = await schoolYears();
-  const pupils = await listPupils(staff, years.map((y) => y.id), { includeInactive: true });
+  const [pupils, school] = await Promise.all([
+    listPupils(staff, years.map((y) => y.id), { includeInactive: true }),
+    prisma.school.findUnique({ where: { id: staff.schoolId }, select: { name: true } }),
+  ]);
 
   const yearId = years.find((y) => y.id === requestedYear)?.id;
   const shown = yearId ? pupils.filter((p) => p.yearId === yearId) : pupils;
@@ -80,7 +84,7 @@ export default async function SchoolPupilsPage({
     >
       {editing ? (
         <WelcomeCard eyebrow="PUPILS" title={`Edit ${editing.name}`}>
-          Change their details or link their parent&apos;s account.
+          Change their details, link their parent&apos;s account, or unlink them from the school.
         </WelcomeCard>
       ) : (
         <WelcomeCard eyebrow="PUPILS" title="Add a pupil">
@@ -98,6 +102,12 @@ export default async function SchoolPupilsPage({
               doneHref={pupilsHref(yearId)}
             />
             <ParentLinkForm key={`parent-${editing.studentId}`} pupil={editing} />
+            <UnlinkFromSchoolForm
+              key={`school-${editing.studentId}`}
+              pupil={editing}
+              schoolName={school?.name ?? "the school"}
+              doneHref={pupilsHref(yearId)}
+            />
           </>
         ) : (
           <AddPupilForm years={yearOptions} />
