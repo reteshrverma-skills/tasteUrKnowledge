@@ -14,6 +14,7 @@ import {
   type DuelListState,
 } from "@/lib/word-duel";
 import { DuelStart } from "./DuelStart";
+import { ReleaseButton } from "./ReleaseButton";
 
 const STATE: Record<DuelListState, { label: string; cls: string }> = {
   your_turn: { label: "Your turn", cls: "bg-brand text-white" },
@@ -113,10 +114,10 @@ export default async function WordDuelPage() {
           ) : (
             <ul className="divide-y divide-line">
               {duels.map((d) => (
-                <li key={d.id}>
+                <li key={d.id} className="flex items-center gap-2">
                   <Link
                     href={`/dashboard/word-duel/${d.id}`}
-                    className="flex flex-wrap items-center justify-between gap-3 py-3 hover:bg-ground/60 rounded-lg px-2 -mx-2"
+                    className="flex flex-1 min-w-0 flex-wrap items-center justify-between gap-3 py-3 hover:bg-ground/60 rounded-lg px-2 -mx-2"
                   >
                     <span className="min-w-0">
                       <span className="font-medium text-ink">
@@ -137,6 +138,7 @@ export default async function WordDuelPage() {
                       </span>
                     </span>
                   </Link>
+                  {d.canRelease && <ReleaseButton duelId={d.id} opponent={d.opponent} />}
                 </li>
               ))}
             </ul>

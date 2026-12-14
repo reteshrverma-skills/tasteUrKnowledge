@@ -620,6 +620,8 @@ export interface DuelSummary {
   theirScore: number | null;
   createdAt: Date;
   expiresAt: Date;
+  /** Their turn, not started yet: they may release it (see releaseDuel). */
+  canRelease: boolean;
 }
 
 /** The student's duels, newest first, and their won / lost / drawn record. */
@@ -633,6 +635,7 @@ export async function myDuels(studentId: number, take = 30) {
       finishedAt: true,
       score: true,
       totalMs: true,
+      _count: { select: { answers: true } },
       duel: {
         select: {
           id: true,
@@ -672,6 +675,7 @@ export async function myDuels(studentId: number, take = 30) {
       theirScore: d.status === "done" && them ? them.score : null,
       createdAt: d.createdAt,
       expiresAt: d.expiresAt,
+      canRelease: state === "your_turn" && seat._count.answers === 0,
     };
   });
   return { record, duels: duels.slice(0, take) };
@@ -785,4 +789,50 @@ export async function duelView(duelId: bigint, studentId: number) {
       : null,
     review,
   };
+}
+
+/**
+ * Gives up a duel the student has not started (no question served yet).
+ * With an opponent, the duel goes back to the shared pool at its stage for
+ * anyone to pick - its 48 hours start again, and the opponent keeps seat 1 -
+ * so their turn is not wasted. Alone, the duel is closed as expired.
+ *
+ * The student's seat is removed: it holds no answers, so nothing is lost.
+ */
+export async function releaseDuel(studentId: number, duelId: bigint) {
+  const me = BigInt(studentId);
+  const duel = await prisma.gsVrDuel.findUnique({
+    where: { id: duelId },
+    select: {
+      status: true,
+      expiresAt: true,
+      players: { select: { id: true, studentId: true, seat: true, finishedAt: true, _count: { select: { answers: true } } } },
+    },
+  });
+  const mine = duel?.players.find((p) => p.studentId === me);
+  if (!duel || !mine) throw new DuelError("You are not in this duel", 404);
+  if (duel.status !== "open" || duel.expiresAt <= new Date()) throw new DuelError("This duel has already ended");
+  if (mine.finishedAt || mine._count.answers > 0) throw new DuelError("You have already started this duel");
+  const other = duel.players.find((p) => p.studentId !== me);
+
+  if (!other) {
+    await prisma.gsVrDuel.updateMany({
+      where: { id: duelId, status: "open" },
+      data: { status: "expired", finishedAt: new Date() },
+    });
+    return;
+  }
+  await prisma.$transaction([
+    // Only while it is still empty: an answer arriving at the same moment wins.
+    prisma.gsVrDuelPlayer.deleteMany({ where: { id: mine.id, finishedAt: null, answers: { none: {} } } }),
+    ...(other.seat === 1 ? [] : [prisma.gsVrDuelPlayer.update({ where: { id: other.id }, data: { seat: 1 } })]),
+    prisma.gsVrDuel.update({
+      where: { id: duelId },
+      data: {
+        kind: "random",
+        createdBy: other.studentId,
+        expiresAt: new Date(Date.now() + EXPIRY_HOURS * 60 * 60 * 1000),
+      },
+    }),
+  ]);
 }

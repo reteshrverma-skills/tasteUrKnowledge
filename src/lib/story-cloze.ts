@@ -393,3 +393,55 @@ export async function checkStory(
   );
   return { final: true, attemptId: Number(attemptId), score, firstScore: attempt.firstScore, total, blanks: revealed };
 }
+
+/**
+ * One finished go at a story, for its review page: the story with the words
+ * the student placed, and every answer with its reason. Scoped to the
+ * student, so a guessed id cannot open someone else's go.
+ */
+export async function storyAttemptReview(attemptId: bigint, studentId: number) {
+  const a = await prisma.gsStoryClozeAttempt.findFirst({
+    where: { id: attemptId, studentId: BigInt(studentId), submittedAt: { not: null } },
+    select: {
+      submittedAt: true,
+      firstScore: true,
+      finalScore: true,
+      total: true,
+      retried: true,
+      blanks: { select: { blankNo: true, firstWord: true, finalWord: true, rightFirst: true, rightFinal: true } },
+      story: {
+        select: {
+          id: true,
+          title: true,
+          story: true,
+          stage: true,
+          blanks: { orderBy: { blankNo: "asc" }, select: { blankNo: true, answer: true, explanation: true } },
+        },
+      },
+    },
+  });
+  if (!a) return null;
+  const placed = new Map(a.blanks.map((b) => [b.blankNo, b]));
+  return {
+    storyId: Number(a.story.id),
+    title: a.story.title,
+    stage: a.story.stage,
+    submittedAt: a.submittedAt!,
+    score: a.finalScore ?? 0,
+    firstScore: a.firstScore,
+    total: a.total,
+    retried: a.retried,
+    segments: segmentsOf(a.story.story),
+    blanks: a.story.blanks.map((b) => {
+      const p = placed.get(b.blankNo);
+      return {
+        blankNo: b.blankNo,
+        answer: b.answer,
+        explanation: b.explanation,
+        yourWord: p?.finalWord ?? p?.firstWord ?? null,
+        right: Boolean(p?.rightFinal),
+        rightFirst: Boolean(p?.rightFirst),
+      };
+    }),
+  };
+}

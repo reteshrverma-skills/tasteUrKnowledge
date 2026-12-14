@@ -112,9 +112,14 @@ export default async function StoriesPage({ searchParams }: { searchParams: Prom
                           </Link>
                           <span className="relative z-10 flex flex-wrap items-center gap-1 empty:hidden">
                             {s.recent.map((r) => (
-                              <span key={r.id} className={`chip ${scoreStyle(r.percentage)}`}>
+                              <Link
+                                key={r.id}
+                                href={`/dashboard/stories/review/${r.id}`}
+                                title="Review this go"
+                                className={`relative z-10 chip ${scoreStyle(r.percentage)} hover:brightness-95 transition`}
+                              >
                                 {r.percentage}%
-                              </span>
+                              </Link>
                             ))}
                           </span>
                         </div>

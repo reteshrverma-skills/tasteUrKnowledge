@@ -26,6 +26,7 @@ import {
   sortDifficulties,
 } from "@/lib/student";
 import { WithProfileCard } from "../../ProfileColumn";
+import { studentStories } from "@/lib/story-cloze";
 import { SubjectHeader } from "../../StudentHome";
 
 /**
@@ -280,8 +281,27 @@ export default async function SubjectPage({
   );
 }
 
-/** English's first screen: pick Comprehension or Story Fill-in. */
-function EnglishChoice({ name }: { name: string }) {
+/**
+ * English's first screen: pick Comprehension or Story Fill-in, each with how
+ * many the student can open (approved, at their open stages).
+ */
+async function EnglishChoice({ name }: { name: string }) {
+  const session = await getSession();
+  const access = await allowedLevels(session);
+  const programme = programmeOf(session);
+  const [comps, stories] = await Promise.all([
+    prisma.gsEnglishComp.findMany({
+      where: { ...compWhere(null, name), ...APPROVED_COMP, programmeCode: programme },
+      select: { stage: true },
+    }),
+    session ? studentStories(programme, access, session.userId) : Promise.resolve([]),
+  ]);
+  const compCount = comps.filter((c) => canonicalLevel(c.stage) && canAccessLevel(access, c.stage)).length;
+  const counts: Record<string, string> = {
+    C: `${compCount} ${compCount === 1 ? "comprehension" : "comprehensions"}`,
+    S: `${stories.length} ${stories.length === 1 ? "story" : "stories"}`,
+  };
+
   const options = [
     {
       href: `/dashboard/subject/${encodeURIComponent(name)}?view=comp`,
@@ -319,6 +339,9 @@ function EnglishChoice({ name }: { name: string }) {
                 <span className="min-w-0">
                   <span className="block font-display text-lg font-semibold text-ink group-hover:text-brand transition">
                     {o.title}
+                    <span className="ml-2 align-middle rounded-full bg-brand-tint px-2.5 py-0.5 font-sans text-xs font-medium text-brand tabular">
+                      {counts[o.letter]}
+                    </span>
                   </span>
                   <span className="block text-sm text-ink-soft mt-0.5">{o.blurb}</span>
                 </span>

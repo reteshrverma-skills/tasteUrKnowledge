@@ -7,6 +7,7 @@ import {
   normaliseCode,
   playRandomDuel,
   rematch,
+  releaseDuel,
   startFriendDuel,
 } from "@/lib/word-duel";
 
@@ -17,6 +18,7 @@ import {
  *   { mode: "random", stage }   - join a waiting random duel, or start one
  *   { mode: "join", code }      - join a friend's duel
  *   { mode: "rematch", duelId } - a new duel with the same opponent
+ *   { mode: "release", duelId } - give up a duel not started yet
  * Returns { id } of the duel to open.
  */
 export async function POST(request: NextRequest) {
@@ -37,6 +39,9 @@ export async function POST(request: NextRequest) {
       const code = normaliseCode(body.code);
       if (!code) return NextResponse.json({ error: "A code is 6 letters and numbers" }, { status: 400 });
       id = await joinDuelByCode(session.userId, session.programme, code);
+    } else if (body.mode === "release" && /^\d{1,18}$/.test(String(body.duelId))) {
+      await releaseDuel(session.userId, BigInt(body.duelId));
+      return NextResponse.json({ success: true });
     } else if (body.mode === "rematch" && /^\d{1,18}$/.test(String(body.duelId))) {
       id = await rematch(session.userId, session.programme, BigInt(body.duelId));
     } else {
