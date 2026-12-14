@@ -121,6 +121,10 @@ model UserProfile {
   /// Word Duels this STUDENT started, and their seats in any duel (migration 073).
   duelsCreated     GsVrDuel[]               @relation("GsVrDuelCreatedBy")
   duelSeats        GsVrDuelPlayer[]
+  /// Story Fill-in stories this ADMIN wrote or reviewed, and a STUDENT's goes (migration 074).
+  storiesCreated   GsStoryCloze[]           @relation("StoryClozeCreatedBy")
+  storiesReviewed  GsStoryCloze[]           @relation("StoryClozeReviewedBy")
+  storyAttempts    GsStoryClozeAttempt[]
 
   /// Grammar School, GCSE or A-Level (migration 032). Every student query
   /// filters on it, so a child only ever sees their own programme's content.
@@ -1222,4 +1226,79 @@ model GsVrDuelAnswer {
 
   @@unique([playerId, questionOrder], map: "gsVrDuelAnswer_playerId_questionOrder_key")
   @@map("gsVrDuelAnswer")
+}
+
+/// Story Fill-in (migration 074): a story with numbered blanks and a word
+/// bank. Shown to students only once approved.
+model GsStoryCloze {
+  id            BigInt                @id @default(autoincrement())
+  title         String                @db.VarChar(200)
+  /// The story, each blank written as {{1}}, {{2}} ... in reading order.
+  story         String
+  stage         String                @db.VarChar(50)
+  programmeCode String                @default("GRAMMAR")
+  /// Words in the bank that fit no blank.
+  distractors   String[]              @default([])
+  /// "draft", "approved" or "rejected".
+  status        String                @default("draft") @db.VarChar(10)
+  rejectReason  String?
+  /// "admin" or "ai".
+  source        String                @default("admin") @db.VarChar(10)
+  createdBy     BigInt?
+  creator       UserProfile?          @relation("StoryClozeCreatedBy", fields: [createdBy], references: [id], onDelete: SetNull)
+  createdAt     DateTime              @default(now()) @db.Timestamptz(3)
+  updatedAt     DateTime              @default(now()) @updatedAt @db.Timestamptz(3)
+  reviewedBy    BigInt?
+  reviewer      UserProfile?          @relation("StoryClozeReviewedBy", fields: [reviewedBy], references: [id], onDelete: SetNull)
+  reviewedAt    DateTime?             @db.Timestamptz(3)
+  blanks        GsStoryClozeBlank[]
+  attempts      GsStoryClozeAttempt[]
+
+  @@index([programmeCode, stage, status], map: "gsStoryCloze_programme_stage_status_idx")
+  @@map("gsStoryCloze")
+}
+
+model GsStoryClozeBlank {
+  id          BigInt       @id @default(autoincrement())
+  storyId     BigInt
+  story       GsStoryCloze @relation(fields: [storyId], references: [id], onDelete: Cascade)
+  blankNo     Int          @db.SmallInt
+  answer      String       @db.VarChar(60)
+  explanation String?
+
+  @@unique([storyId, blankNo], map: "gsStoryClozeBlank_storyId_blankNo_key")
+  @@map("gsStoryClozeBlank")
+}
+
+model GsStoryClozeAttempt {
+  id          BigInt                     @id @default(autoincrement())
+  storyId     BigInt
+  story       GsStoryCloze               @relation(fields: [storyId], references: [id], onDelete: Restrict)
+  studentId   BigInt
+  student     UserProfile                @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  startedAt   DateTime                   @default(now()) @db.Timestamptz(3)
+  /// Null while the retry is still open.
+  submittedAt DateTime?                  @db.Timestamptz(3)
+  total       Int                        @db.SmallInt
+  firstScore  Int                        @db.SmallInt
+  finalScore  Int?                       @db.SmallInt
+  retried     Boolean                    @default(false)
+  blanks      GsStoryClozeAttemptBlank[]
+
+  @@index([studentId, storyId], map: "gsStoryClozeAttempt_studentId_storyId_idx")
+  @@map("gsStoryClozeAttempt")
+}
+
+model GsStoryClozeAttemptBlank {
+  id         BigInt              @id @default(autoincrement())
+  attemptId  BigInt
+  attempt    GsStoryClozeAttempt @relation(fields: [attemptId], references: [id], onDelete: Cascade)
+  blankNo    Int                 @db.SmallInt
+  firstWord  String?             @db.VarChar(60)
+  finalWord  String?             @db.VarChar(60)
+  rightFirst Boolean             @default(false)
+  rightFinal Boolean             @default(false)
+
+  @@unique([attemptId, blankNo], map: "gsStoryClozeAttemptBlank_attemptId_blankNo_key")
+  @@map("gsStoryClozeAttemptBlank")
 }

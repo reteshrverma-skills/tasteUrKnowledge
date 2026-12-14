@@ -29,6 +29,7 @@ export interface ReviewFilter {
   status: ReviewStatus;
   stage: string | null;
   topic: string | null;
+  subTopic: string | null;
 }
 
 export interface BankQuestion extends QuestionContent {
@@ -52,10 +53,11 @@ function whereOf(programme: string, f: Partial<ReviewFilter>) {
     ...(f.status ? STATUS_WHERE[f.status] : {}),
     ...(f.stage ? { stage: f.stage } : {}),
     ...(f.topic ? { topic: f.topic } : {}),
+    ...(f.subTopic ? { subTopic: f.subTopic } : {}),
   };
 }
 
-/** How many questions are in each status, within the stage and topic chosen. */
+/** How many questions are in each status, within the stage, topic and subtopic chosen. */
 export async function reviewCounts(
   subject: ReportSubject,
   programme: string,
@@ -73,7 +75,7 @@ export async function reviewCounts(
   return { todo, approved, rejected };
 }
 
-/** How many questions are Easy / Medium / Hard / not set, within the stage and topic chosen. */
+/** How many questions are Easy / Medium / Hard / not set, within the stage, topic and subtopic chosen. */
 export async function difficultyCounts(
   subject: ReportSubject,
   programme: string,
@@ -96,31 +98,38 @@ export async function difficultyCounts(
   return counts;
 }
 
-/** The stages, and the topics at the chosen stage, for the filters. */
+/**
+ * The stages, the topics at the chosen stage, and the subtopics at the chosen
+ * stage and topic (or at the stage, when no topic is chosen), for the filters.
+ */
 export async function reviewFilterOptions(
   subject: ReportSubject,
   programme: string,
-  stage: string | null
-): Promise<{ stages: string[]; topics: string[] }> {
+  stage: string | null,
+  topic: string | null = null
+): Promise<{ stages: string[]; topics: string[]; subTopics: string[] }> {
   const where = { programmeCode: programme };
   // groupBy is awaited on its own line: used directly as an argument, Prisma
   // cannot work out its type.
-  let pairs: { stage: string | null; topic: string | null }[];
+  let rows: { stage: string | null; topic: string | null; subTopic: string | null }[];
   if (subject === "maths") {
-    const rows = await prisma.gsMathsQuestion.groupBy({ by: ["stage", "topic"], where });
-    pairs = rows;
+    const r = await prisma.gsMathsQuestion.groupBy({ by: ["stage", "topic", "subTopic"], where });
+    rows = r;
   } else if (subject === "vr") {
-    const rows = await prisma.gsVrQuestion.groupBy({ by: ["stage", "topic"], where });
-    pairs = rows;
+    const r = await prisma.gsVrQuestion.groupBy({ by: ["stage", "topic", "subTopic"], where });
+    rows = r;
   } else {
-    const rows = await prisma.gsNvrQuestion.groupBy({ by: ["stage", "topic"], where });
-    pairs = rows;
+    const r = await prisma.gsNvrQuestion.groupBy({ by: ["stage", "topic", "subTopic"], where });
+    rows = r;
   }
-  const stages = sortDifficulties([...new Set(pairs.flatMap((p) => (p.stage ? [p.stage] : [])))]);
-  const topics = [
-    ...new Set(pairs.flatMap((p) => (p.topic && (!stage || p.stage === stage) ? [p.topic] : []))),
-  ].sort((a, b) => a.localeCompare(b));
-  return { stages, topics };
+  const atStage = rows.filter((r) => !stage || r.stage === stage);
+  const sorted = (values: (string | null)[]) =>
+    [...new Set(values.flatMap((v) => (v ? [v] : [])))].sort((a, b) => a.localeCompare(b));
+  return {
+    stages: sortDifficulties([...new Set(rows.flatMap((r) => (r.stage ? [r.stage] : [])))]),
+    topics: sorted(atStage.map((r) => r.topic)),
+    subTopics: sorted(atStage.filter((r) => !topic || r.topic === topic).map((r) => r.subTopic)),
+  };
 }
 
 /** One page of questions, by topic, subtopic and id, with who reviewed each. */

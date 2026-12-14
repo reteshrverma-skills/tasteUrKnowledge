@@ -63,7 +63,7 @@ export async function StudentTopBar() {
             </NavLink>
           )}
           {!senior && (
-            <NavLink href="/dashboard/word-duel" label="Word Duel" match="/dashboard/word-duel">
+            <NavLink href="/dashboard/word-duel" label="Word Duel" match="/dashboard/word-duel" accent>
               <path d="M4 20 14 10M14 10l2-6 4 4-6 2M20 20 10 10M10 10 8 4 4 8l6 2" />
             </NavLink>
           )}

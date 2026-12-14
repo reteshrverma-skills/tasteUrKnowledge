@@ -4,7 +4,12 @@ import { usePathname } from "next/navigation";
 
 /** Grammar School pages that show the profile banner across the top. */
 function showsBanner(path: string): boolean {
-  if (["/dashboard", "/dashboard/mock-tests", "/dashboard/progress", "/dashboard/review"].includes(path)) return true;
+  if (
+    ["/dashboard", "/dashboard/mock-tests", "/dashboard/progress", "/dashboard/review", "/dashboard/stories", "/dashboard/word-duel"].includes(
+      path
+    )
+  )
+    return true;
   // A subject's own page, not its answer sheets underneath.
   return /^\/dashboard\/subject\/[^/]+\/?$/.test(path);
 }

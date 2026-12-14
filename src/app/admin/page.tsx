@@ -31,6 +31,13 @@ const TOOLS = [
     tone: "bg-explorer",
   },
   {
+    href: "/admin/story-cloze",
+    title: "Story Fill-in",
+    blurb: "Stories with blanks and a word bank: write one or draft it with Claude, then approve it",
+    letter: "S",
+    tone: "bg-starter",
+  },
+  {
     href: "/admin/mock-tests",
     title: "Mock tests",
     blurb:

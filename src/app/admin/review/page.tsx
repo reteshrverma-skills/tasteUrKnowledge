@@ -18,13 +18,14 @@ import { ReportedQuestionBody } from "@/components/ReportedQuestionBody";
 import { AnswerGif } from "@/app/dashboard/subject/AnswerGif";
 import { QuestionReviewActions } from "./QuestionReviewActions";
 
-type Params = { subject?: string; status?: string; stage?: string; topic?: string; page?: string };
+type Params = { subject?: string; status?: string; stage?: string; topic?: string; subTopic?: string; page?: string };
 
 function pageHref(subject: ReportSubject, f: ReviewFilter, page = 1) {
   const q = new URLSearchParams({ subject });
   if (f.status !== "todo") q.set("status", f.status);
   if (f.stage) q.set("stage", f.stage);
   if (f.topic) q.set("topic", f.topic);
+  if (f.subTopic) q.set("subTopic", f.subTopic);
   if (page > 1) q.set("page", String(page));
   return `/admin/review?${q}`;
 }
@@ -35,7 +36,7 @@ const day = (date: Date) =>
 /**
  * Admin: go through the question banks one subject at a time and approve or
  * reject each question, with a reason for a rejection. To review / Approved /
- * Rejected split the bank; stage and topic narrow it. A reviewed question
+ * Rejected split the bank; stage, topic and subtopic narrow it. A reviewed question
  * shows which admin reviewed it and when.
  */
 export default async function AdminReviewPage({ searchParams }: { searchParams: Promise<Params> }) {
@@ -50,13 +51,15 @@ export default async function AdminReviewPage({ searchParams }: { searchParams: 
   const stage = params.stage && stages.includes(params.stage) ? params.stage : null;
   const { topics } = stage ? await reviewFilterOptions(subject, programme, stage) : { topics: allTopics };
   const topic = params.topic && topics.includes(params.topic) ? params.topic : null;
+  const { subTopics } = await reviewFilterOptions(subject, programme, stage, topic);
+  const subTopic = params.subTopic && subTopics.includes(params.subTopic) ? params.subTopic : null;
   // "reviewed" is the old address of the Approved tab.
   const status = reviewStatusFrom(params.status) ?? (params.status === "reviewed" ? "approved" : "todo");
-  const filter: ReviewFilter = { status, stage, topic };
+  const filter: ReviewFilter = { status, stage, topic, subTopic };
 
   const [counts, levels] = await Promise.all([
-    reviewCounts(subject, programme, { stage, topic }),
-    difficultyCounts(subject, programme, { stage, topic }),
+    reviewCounts(subject, programme, { stage, topic, subTopic }),
+    difficultyCounts(subject, programme, { stage, topic, subTopic }),
   ]);
   const total = counts[status];
   const pages = Math.max(1, Math.ceil(total / REVIEW_PAGE_SIZE));
@@ -84,7 +87,7 @@ export default async function AdminReviewPage({ searchParams }: { searchParams: 
             {REPORT_SUBJECTS.map((s) => (
               <Link
                 key={s.key}
-                href={pageHref(s.key, { status, stage: null, topic: null })}
+                href={pageHref(s.key, { status, stage: null, topic: null, subTopic: null })}
                 aria-current={s.key === subject ? "page" : undefined}
                 className={chip(s.key === subject)}
               >
@@ -122,7 +125,7 @@ export default async function AdminReviewPage({ searchParams }: { searchParams: 
           </div>
         </div>
 
-        {/* A plain GET form: choosing a stage reloads the topics for it. */}
+        {/* A plain GET form: choosing a stage or topic reloads the lists below it. */}
         <form action="/admin/review" method="get" className="flex flex-wrap items-end gap-3">
           <input type="hidden" name="subject" value={subject} />
           {status !== "todo" && <input type="hidden" name="status" value={status} />}
@@ -148,12 +151,23 @@ export default async function AdminReviewPage({ searchParams }: { searchParams: 
               ))}
             </select>
           </label>
+          <label className="text-sm">
+            <span className="label">Subtopic</span>
+            <select name="subTopic" defaultValue={subTopic ?? ""} className="field mt-1.5 min-w-56">
+              <option value="">All subtopics</option>
+              {subTopics.map((t) => (
+                <option key={t} value={t}>
+                  {t}
+                </option>
+              ))}
+            </select>
+          </label>
           <button type="submit" className="btn-quiet px-4 py-2 text-sm">
             Show
           </button>
-          {(stage || topic) && (
+          {(stage || topic || subTopic) && (
             <Link
-              href={pageHref(subject, { status, stage: null, topic: null })}
+              href={pageHref(subject, { status, stage: null, topic: null, subTopic: null })}
               className="text-sm font-medium text-brand hover:underline pb-2"
             >
               Clear

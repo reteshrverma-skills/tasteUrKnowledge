@@ -8,6 +8,7 @@ import { redirect } from "next/navigation";
 import {
   COMP_NEWEST_FIRST,
   APPROVED_COMP,
+  ENGLISH_SUBJECT_NAME,
   QUESTIONS_PER_COMP_ROUND,
   compWhere,
 } from "@/lib/english";
@@ -39,11 +40,11 @@ export default async function SubjectPage({
   searchParams,
 }: {
   params: Promise<{ subjectName: string }>;
-  searchParams: Promise<{ level?: string }>;
+  searchParams: Promise<{ level?: string; view?: string }>;
 }) {
   // Middleware handles authentication
   const { subjectName } = await params;
-  const { level: requestedLevel } = await searchParams;
+  const { level: requestedLevel, view } = await searchParams;
   const name = decodeURIComponent(subjectName);
 
   // Maths and Non-Verbal are picked by difficulty + subtopic rather than
@@ -58,6 +59,14 @@ export default async function SubjectPage({
   // Verbal Reasoning is a question bank like Maths, not comprehensions.
   if (isVrSubject(name)) {
     redirect("/dashboard/subject/verbal");
+  }
+
+  // English opens on a choice: Comprehension or Story Fill-in. A link that
+  // already names a level (back from a quiz or a review) goes straight to
+  // the comprehensions.
+  const isEnglish = name.toLowerCase() === ENGLISH_SUBJECT_NAME.toLowerCase();
+  if (isEnglish && view !== "comp" && !requestedLevel) {
+    return <EnglishChoice name={name} />;
   }
 
   const session = await getSession();
@@ -155,10 +164,10 @@ export default async function SubjectPage({
                 third column balances the first). */}
             <div className="mb-6 flex flex-col gap-3 md:grid md:grid-cols-[1fr_auto_1fr] md:items-center">
               <Link
-                href="/dashboard"
+                href={isEnglish ? `/dashboard/subject/${encodeURIComponent(name)}` : "/dashboard"}
                 className="self-start md:justify-self-start btn-quiet px-3.5 py-2 text-sm"
               >
-                ← Home
+                {isEnglish ? `← ${name}` : "← Home"}
               </Link>
               <div className="flex flex-wrap justify-center gap-2" aria-label="Stage">
                 {levels.map((level) => {
@@ -265,6 +274,63 @@ export default async function SubjectPage({
             </div>
           </>
         )}
+        </WithProfileCard>
+      </div>
+    </div>
+  );
+}
+
+/** English's first screen: pick Comprehension or Story Fill-in. */
+function EnglishChoice({ name }: { name: string }) {
+  const options = [
+    {
+      href: `/dashboard/subject/${encodeURIComponent(name)}?view=comp`,
+      title: "Comprehension",
+      blurb: `Read a passage and answer ${QUESTIONS_PER_COMP_ROUND} questions about it.`,
+      letter: "C",
+      tone: "bg-master",
+    },
+    {
+      href: "/dashboard/stories",
+      title: "Story Fill-in",
+      blurb: "Drag the right words into a story - some words don't fit anywhere!",
+      letter: "S",
+      tone: "bg-starter",
+    },
+  ];
+  return (
+    <div className="min-h-screen bg-ground">
+      <div className="max-w-[1200px] mx-auto px-4 sm:px-6 py-6">
+        <WithProfileCard subject={name}>
+          <SubjectHeader title={name}>Choose what to practise. Each one is set out by stage.</SubjectHeader>
+          <div className="grid gap-4 sm:grid-cols-2">
+            {options.map((o) => (
+              <Link
+                key={o.href}
+                href={o.href}
+                className="card group flex items-center gap-4 px-5 py-6 transition hover:-translate-y-0.5 hover:shadow-lg"
+              >
+                <span
+                  className={`w-12 h-12 shrink-0 rounded-full ${o.tone} text-white grid place-items-center font-display text-lg font-semibold`}
+                  aria-hidden="true"
+                >
+                  {o.letter}
+                </span>
+                <span className="min-w-0">
+                  <span className="block font-display text-lg font-semibold text-ink group-hover:text-brand transition">
+                    {o.title}
+                  </span>
+                  <span className="block text-sm text-ink-soft mt-0.5">{o.blurb}</span>
+                </span>
+                <span aria-hidden="true" className="ml-auto text-brand font-semibold transition-transform group-hover:translate-x-0.5">
+                  →
+                </span>
+              </Link>
+            ))}
+          </div>
+          <Link href="/dashboard" className="inline-block mt-6 btn-quiet px-3.5 py-2 text-sm">
+            ← Home
+          </Link>
         </WithProfileCard>
       </div>
     </div>

@@ -9,6 +9,7 @@ import { usePathname } from "next/navigation";
  * address: `match` is a path prefix, or the exact path when `exact` is set;
  * `alsoMatch` is a further path prefix that highlights it too.
  * Leave `match` out for an item that is never highlighted.
+ * `accent` gives an item its own colour so it stands out (Word Duel).
  */
 export function TopNavLink({
   href,
@@ -16,6 +17,7 @@ export function TopNavLink({
   match,
   exact = false,
   alsoMatch,
+  accent = false,
   children,
 }: {
   href: string;
@@ -23,6 +25,7 @@ export function TopNavLink({
   match?: string;
   alsoMatch?: string;
   exact?: boolean;
+  accent?: boolean;
   children: React.ReactNode;
 }) {
   const pathname = usePathname();
@@ -34,7 +37,11 @@ export function TopNavLink({
       href={href}
       aria-current={active ? "page" : undefined}
       className={`flex flex-col items-center px-2 sm:px-3 py-1 text-[11px] font-medium border-b-2 transition ${
-        active ? "border-ink text-ink" : "border-transparent text-ink-soft hover:text-ink"
+        accent
+          ? `rounded-t-lg text-warm bg-warm-tint ${active ? "border-warm font-semibold" : "border-transparent hover:border-warm/50"}`
+          : active
+          ? "border-ink text-ink"
+          : "border-transparent text-ink-soft hover:text-ink"
       }`}
     >
       <svg
