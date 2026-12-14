@@ -1,5 +1,5 @@
 /**
- * Story Fill-in rules shared by the server and the admin editor in the
+ * Story Cloze rules shared by the server and the admin editor in the
  * browser (kept apart from story-cloze.ts, which loads the database).
  *
  * Admins write a story with each answer in double brackets -

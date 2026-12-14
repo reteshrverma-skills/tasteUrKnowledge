@@ -4,7 +4,7 @@ import { DEFAULT_COPYRIGHT_GUIDANCE } from "@/lib/comp-generator";
 import { fromMarkup, sameWord, type StoryDraft } from "@/lib/story-cloze-rules";
 
 /**
- * Drafts a Story Fill-in with Claude for an admin to review: a short story
+ * Drafts a Story Cloze with Claude for an admin to review: a short story
  * with its answers in [[double brackets]], a reason for each answer and some
  * extra words that fit no blank. Nothing is saved here - the draft fills the
  * admin editor, and saving goes through the same route as a typed story.

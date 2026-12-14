@@ -5,7 +5,7 @@ import { allowedLevels } from "@/lib/student";
 import { StoryError, checkStory } from "@/lib/story-cloze";
 
 /**
- * Student: mark a go at a Story Fill-in. Body: { placed: { "1": "dusty", ... },
+ * Student: mark a go at a Story Cloze. Body: { placed: { "1": "dusty", ... },
  * attemptId? }. Without attemptId it is the first check; with it, the retry.
  */
 export async function POST(request: NextRequest, { params }: { params: Promise<{ storyId: string }> }) {

@@ -32,7 +32,7 @@ const TOOLS = [
   },
   {
     href: "/admin/story-cloze",
-    title: "Story Fill-in",
+    title: "Story Cloze",
     blurb: "Stories with blanks and a word bank: write one or draft it with Claude, then approve it",
     letter: "S",
     tone: "bg-starter",

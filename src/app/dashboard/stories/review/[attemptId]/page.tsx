@@ -7,7 +7,7 @@ import { storyAttemptReview } from "@/lib/story-cloze";
 const when = (d: Date) =>
   d.toLocaleString("en-GB", { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit", timeZone: "Europe/London" });
 
-/** A finished Story Fill-in: the story with the student's words, and every answer with its reason. */
+/** A finished Story Cloze: the story with the student's words, and every answer with its reason. */
 export default async function StoryReviewPage({ params }: { params: Promise<{ attemptId: string }> }) {
   const session = await getSession();
   if (!session) redirect("/login");
@@ -26,7 +26,7 @@ export default async function StoryReviewPage({ params }: { params: Promise<{ at
           href={`/dashboard/stories?level=${encodeURIComponent(r.stage)}`}
           className="inline-block btn-quiet px-3.5 py-2 text-sm"
         >
-          ← Story Fill-in
+          ← Story Cloze
         </Link>
 
         <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_18rem] items-start">

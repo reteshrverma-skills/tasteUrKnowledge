@@ -528,8 +528,8 @@ export default function EnglishAdminPage() {
 
   return (
     <>
-      <Link href="/admin" className="inline-block text-sm font-medium text-ink-soft hover:text-brand transition">
-        ← Back to dashboard
+      <Link href="/admin/subjects" className="inline-block text-sm font-medium text-ink-soft hover:text-brand transition">
+        ← Subjects
       </Link>
       <WelcomeCard eyebrow="CONTENT" title="English Comprehension">
         Add year-wise comprehension stories with their questions in one go.

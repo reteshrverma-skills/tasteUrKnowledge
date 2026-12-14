@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { StoryError, saveStory } from "@/lib/story-cloze";
 import { adminOrError, draftFrom } from "../admin-guard";
 
-/** Admin: save changes to a Story Fill-in. It goes back to draft for review. */
+/** Admin: save changes to a Story Cloze. It goes back to draft for review. */
 export async function PATCH(request: NextRequest, { params }: { params: Promise<{ storyId: string }> }) {
   const admin = await adminOrError();
   if (admin instanceof NextResponse) return admin;

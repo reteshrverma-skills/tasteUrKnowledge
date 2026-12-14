@@ -6,7 +6,7 @@ import { allowedLevels } from "@/lib/student";
 import { playableStory } from "@/lib/story-cloze";
 import { StoryPlay } from "./StoryPlay";
 
-/** One Story Fill-in to play. */
+/** One Story Cloze to play. */
 export default async function StoryPage({ params }: { params: Promise<{ storyId: string }> }) {
   const session = await getSession();
   if (!session) redirect("/login");
@@ -22,7 +22,7 @@ export default async function StoryPage({ params }: { params: Promise<{ storyId:
           href={`/dashboard/stories?level=${encodeURIComponent(story.stage)}`}
           className="inline-block text-sm font-medium text-ink-soft hover:text-brand transition"
         >
-          ← Story Fill-in
+          ← Story Cloze
         </Link>
         <StoryPlay story={story} canCheck={session.userType === "STUDENT"} />
       </main>

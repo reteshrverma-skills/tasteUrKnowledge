@@ -8,7 +8,7 @@ import type { PlayableStory, RevealedBlank } from "@/lib/story-cloze";
 type Phase = "play" | "retry" | "done";
 
 /**
- * Plays a Story Fill-in. Words move from the bank into blanks by dragging,
+ * Plays a Story Cloze. Words move from the bank into blanks by dragging,
  * or by tapping a word and then a blank (phones, tablets, keyboards). The
  * first Check marks which blanks are wrong; the student fixes those and
  * checks once more, then sees every answer with its reason.

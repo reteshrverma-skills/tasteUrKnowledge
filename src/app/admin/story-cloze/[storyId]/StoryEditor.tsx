@@ -35,7 +35,7 @@ async function send(url: string, body: unknown, method = "POST") {
 }
 
 /**
- * The Story Fill-in editor: write the story with answers in [[brackets]], a
+ * The Story Cloze editor: write the story with answers in [[brackets]], a
  * reason per blank and the extra words - or have Claude draft it - with a
  * live preview. Saving keeps it as a draft; Approve makes it visible.
  */

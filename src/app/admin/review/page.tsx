@@ -74,59 +74,23 @@ export default async function AdminReviewPage({ searchParams }: { searchParams: 
 
   return (
     <>
+      <Link href="/admin/subjects" className="inline-block text-sm font-medium text-ink-soft hover:text-brand transition">
+        ← Subjects
+      </Link>
       <div className="card p-5 space-y-4">
         <div>
-          <h1 className="font-display text-xl font-semibold text-ink">Review questions</h1>
+          <h1 className="font-display text-xl font-semibold text-ink">
+            Review questions · {REPORT_SUBJECTS.find((s) => s.key === subject)?.label}
+          </h1>
           <p className="mt-1 text-sm text-ink-soft">
             Check each question, its answer and explanation, then approve it or reject it with a reason.
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <nav aria-label="Subject" className="flex flex-wrap gap-2">
-            {REPORT_SUBJECTS.map((s) => (
-              <Link
-                key={s.key}
-                href={pageHref(s.key, { status, stage: null, topic: null, subTopic: null })}
-                aria-current={s.key === subject ? "page" : undefined}
-                className={chip(s.key === subject)}
-              >
-                {s.label}
-              </Link>
-            ))}
-          </nav>
-          <div className="flex flex-col items-end gap-2">
-            <nav aria-label="Status" className="flex flex-wrap gap-2">
-              {REVIEW_STATUSES.map((st) => (
-                <Link
-                  key={st.key}
-                  href={pageHref(subject, { ...filter, status: st.key })}
-                  aria-current={st.key === status ? "page" : undefined}
-                  className={chip(st.key === status)}
-                >
-                  {st.label} ({counts[st.key]})
-                </Link>
-              ))}
-            </nav>
-            <div aria-label="Difficulty" className="flex flex-wrap justify-end gap-2">
-              {[
-                { label: "Easy", n: levels.Easy, cls: "bg-good-tint text-good border-good/30" },
-                { label: "Medium", n: levels.Medium, cls: "bg-fair-tint text-fair border-fair/30" },
-                { label: "Hard", n: levels.Hard, cls: "bg-poor-tint text-poor border-poor/30" },
-                { label: "Remain", n: levels.none, cls: "bg-ground text-ink-soft border-line-strong" },
-              ]
-                .filter((d) => d.label !== "Remain" || d.n > 0)
-                .map((d) => (
-                <span key={d.label} className={`chip chip-lg border tabular ${d.cls}`}>
-                  {d.label} ({d.n})
-                </span>
-              ))}
-            </div>
-          </div>
-        </div>
-
+        {/* One subject at a time, chosen on Subjects (/admin/subjects). */}
+        <div className="flex flex-wrap items-end justify-between gap-4">
         {/* A plain GET form: choosing a stage or topic reloads the lists below it. */}
-        <form action="/admin/review" method="get" className="flex flex-wrap items-end gap-3">
+        <form action="/admin/review" method="get" className="flex flex-wrap items-end gap-3 mr-auto">
           <input type="hidden" name="subject" value={subject} />
           {status !== "todo" && <input type="hidden" name="status" value={status} />}
           <label className="text-sm">
@@ -174,6 +138,36 @@ export default async function AdminReviewPage({ searchParams }: { searchParams: 
             </Link>
           )}
         </form>
+          <div className="flex flex-col items-end gap-2">
+            <nav aria-label="Status" className="flex flex-wrap gap-2">
+              {REVIEW_STATUSES.map((st) => (
+                <Link
+                  key={st.key}
+                  href={pageHref(subject, { ...filter, status: st.key })}
+                  aria-current={st.key === status ? "page" : undefined}
+                  className={chip(st.key === status)}
+                >
+                  {st.label} ({counts[st.key]})
+                </Link>
+              ))}
+            </nav>
+            <div aria-label="Difficulty" className="flex flex-wrap justify-end gap-2">
+              {[
+                { label: "Easy", n: levels.Easy, cls: "bg-good-tint text-good border-good/30" },
+                { label: "Medium", n: levels.Medium, cls: "bg-fair-tint text-fair border-fair/30" },
+                { label: "Hard", n: levels.Hard, cls: "bg-poor-tint text-poor border-poor/30" },
+                { label: "Remain", n: levels.none, cls: "bg-ground text-ink-soft border-line-strong" },
+              ]
+                .filter((d) => d.label !== "Remain" || d.n > 0)
+                .map((d) => (
+                <span key={d.label} className={`chip chip-lg border tabular ${d.cls}`}>
+                  {d.label} ({d.n})
+                </span>
+              ))}
+            </div>
+          </div>
+        </div>
+
       </div>
 
       {questions.length === 0 ? (

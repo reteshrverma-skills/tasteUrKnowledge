@@ -16,7 +16,7 @@ import { WithProfileCard } from "../ProfileColumn";
 import { SubjectHeader } from "../StudentHome";
 
 /**
- * Story Fill-in (English), laid out like the comprehension list: the header,
+ * Story Cloze (English), laid out like the comprehension list: the header,
  * ← English with the stage chips centred, then the stories at the chosen
  * stage, each with the student's last three scores.
  */
@@ -40,7 +40,7 @@ export default async function StoriesPage({ searchParams }: { searchParams: Prom
     <div className="min-h-screen bg-ground">
       <div className="max-w-[1200px] mx-auto px-4 sm:px-6 py-6">
         <WithProfileCard subject="English">
-          <SubjectHeader title="Story Fill-in" level={active}>
+          <SubjectHeader title="Story Cloze" level={active}>
             Drag the right word into each blank - or tap a word, then the blank. Some words don&apos;t fit anywhere, and
             you get one more try at any you get wrong.
           </SubjectHeader>

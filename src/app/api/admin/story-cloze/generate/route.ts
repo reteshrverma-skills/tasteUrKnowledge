@@ -6,7 +6,7 @@ import { StoryGenerationError, generateStory } from "@/lib/story-cloze-generator
 import { adminOrError } from "../admin-guard";
 
 /**
- * Admin: draft a Story Fill-in with Claude. Saves nothing - the draft fills
+ * Admin: draft a Story Cloze with Claude. Saves nothing - the draft fills
  * the editor, and the admin saves it (as a draft) after reviewing it.
  */
 export async function POST(request: NextRequest) {

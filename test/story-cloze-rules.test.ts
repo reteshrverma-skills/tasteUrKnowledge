@@ -3,7 +3,7 @@ import { draftProblems, fromMarkup, sameWord, segmentsOf, toMarkup, wordList } f
 
 const markup = "They found a [[dusty]] box. Emma was [[curious]], and the fox was [[furry]].";
 
-describe("Story Fill-in markup", () => {
+describe("Story Cloze markup", () => {
   it("turns [[answers]] into numbered blanks and back", () => {
     const { story, answers } = fromMarkup(markup);
     expect(story).toBe("They found a {{1}} box. Emma was {{2}}, and the fox was {{3}}.");
@@ -26,7 +26,7 @@ describe("Story Fill-in markup", () => {
   });
 });
 
-describe("Story Fill-in draft checks", () => {
+describe("Story Cloze draft checks", () => {
   const good = { title: "T", stage: "Starter", markup, explanations: [], distractors: ["sleepy"] };
 
   it("accepts a sound draft", () => {

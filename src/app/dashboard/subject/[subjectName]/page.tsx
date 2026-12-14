@@ -62,7 +62,7 @@ export default async function SubjectPage({
     redirect("/dashboard/subject/verbal");
   }
 
-  // English opens on a choice: Comprehension or Story Fill-in. A link that
+  // English opens on a choice: Comprehension or Story Cloze. A link that
   // already names a level (back from a quiz or a review) goes straight to
   // the comprehensions.
   const isEnglish = name.toLowerCase() === ENGLISH_SUBJECT_NAME.toLowerCase();
@@ -282,7 +282,7 @@ export default async function SubjectPage({
 }
 
 /**
- * English's first screen: pick Comprehension or Story Fill-in, each with how
+ * English's first screen: pick Comprehension or Story Cloze, each with how
  * many the student can open (approved, at their open stages).
  */
 async function EnglishChoice({ name }: { name: string }) {
@@ -312,7 +312,7 @@ async function EnglishChoice({ name }: { name: string }) {
     },
     {
       href: "/dashboard/stories",
-      title: "Story Fill-in",
+      title: "Story Cloze",
       blurb: "Drag the right words into a story - some words don't fit anywhere!",
       letter: "S",
       tone: "bg-starter",

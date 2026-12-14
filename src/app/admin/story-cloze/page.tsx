@@ -4,6 +4,7 @@ import { getSession } from "@/lib/auth";
 import { programmeOf } from "@/lib/programme";
 import { WelcomeCard } from "@/app/dashboard/StudentHome";
 import { STORY_STAGES, adminStories, type StoryStatus } from "@/lib/story-cloze";
+import { StoryRow } from "./StoryRow";
 
 const STATUS: Record<StoryStatus, { label: string; cls: string }> = {
   draft: { label: "Draft", cls: "bg-fair-tint text-fair" },
@@ -19,7 +20,7 @@ function href(stage?: string | null, status?: string | null) {
   return s ? `/admin/story-cloze?${s}` : "/admin/story-cloze";
 }
 
-/** Admin: the Story Fill-in stories, by stage and status, with New / Generate. */
+/** Admin: the Story Cloze stories, by stage and status, with New / Generate. */
 export default async function AdminStoryClozePage({
   searchParams,
 }: {
@@ -37,10 +38,10 @@ export default async function AdminStoryClozePage({
 
   return (
     <>
-      <Link href="/admin" className="inline-block text-sm font-medium text-ink-soft hover:text-brand transition">
-        ← Back to dashboard
+      <Link href="/admin/subjects" className="inline-block text-sm font-medium text-ink-soft hover:text-brand transition">
+        ← Subjects
       </Link>
-      <WelcomeCard eyebrow="CONTENT" title="Story Fill-in">
+      <WelcomeCard eyebrow="CONTENT" title="Story Cloze">
         Short stories with blanks and a word bank. Write one, or draft one with Claude, then approve it so students see it.
       </WelcomeCard>
 
@@ -68,23 +69,22 @@ export default async function AdminStoryClozePage({
         ) : (
           <ul className="divide-y divide-line">
             {stories.map((s) => (
-              <li key={s.id}>
-                <Link
-                  href={`/admin/story-cloze/${s.id}`}
-                  className="flex flex-wrap items-center justify-between gap-3 py-3 px-2 -mx-2 rounded-lg hover:bg-ground/60"
-                >
-                  <span className="min-w-0">
-                    <span className="font-medium text-ink">{s.title}</span>
-                    <span className="ml-2 text-xs text-ink-faint">
-                      ID {s.id} · {s.stage} · {s._count.blanks} blanks · {s._count.attempts} goes
-                      {s.source === "ai" ? " · drafted by Claude" : ""}
-                    </span>
-                  </span>
-                  <span className={`rounded-full px-2.5 py-0.5 text-xs font-medium ${STATUS[s.status as StoryStatus].cls}`}>
-                    {STATUS[s.status as StoryStatus].label}
-                  </span>
-                </Link>
-              </li>
+              <StoryRow
+                key={s.id}
+                s={{
+                  id: s.id,
+                  title: s.title,
+                  stage: s.stage,
+                  status: s.status,
+                  source: s.source,
+                  story: s.story,
+                  distractors: s.distractors,
+                  rejectReason: s.rejectReason,
+                  blanks: s.blanks,
+                  blankCount: s._count.blanks,
+                  attemptCount: s._count.attempts,
+                }}
+              />
             ))}
           </ul>
         )}

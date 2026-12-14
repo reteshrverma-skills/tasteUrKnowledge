@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { StoryError, saveStory } from "@/lib/story-cloze";
 import { adminOrError, draftFrom } from "./admin-guard";
 
-/** Admin: create a Story Fill-in as a draft. Returns { id }. */
+/** Admin: create a Story Cloze as a draft. Returns { id }. */
 export async function POST(request: NextRequest) {
   const admin = await adminOrError();
   if (admin instanceof NextResponse) return admin;

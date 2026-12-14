@@ -5,7 +5,7 @@ import { programmeOf } from "@/lib/programme";
 import { adminStory } from "@/lib/story-cloze";
 import { StoryEditor } from "./StoryEditor";
 
-/** Admin: write, generate, edit, approve or reject one Story Fill-in. "new" starts a blank one. */
+/** Admin: write, generate, edit, approve or reject one Story Cloze. "new" starts a blank one. */
 export default async function AdminStoryPage({ params }: { params: Promise<{ storyId: string }> }) {
   const session = await getSession();
   if (!session || session.userType !== "ADMIN") redirect("/login");

@@ -12,7 +12,7 @@ import {
 } from "@/lib/story-cloze-rules";
 
 /**
- * Story Fill-in (English): stories with numbered blanks and a word bank
+ * Story Cloze (English): stories with numbered blanks and a word bank
  * (tables in migration 074). Admins write or generate them and approve them;
  * students place a word in each blank, check, get one retry for the wrong
  * ones, then see the answers with a reason for each.
@@ -55,6 +55,10 @@ export async function adminStories(programme: string, stage: string | null, stat
       status: true,
       source: true,
       updatedAt: true,
+      story: true,
+      distractors: true,
+      rejectReason: true,
+      blanks: { orderBy: { blankNo: "asc" }, select: { blankNo: true, answer: true, explanation: true } },
       _count: { select: { blanks: true, attempts: true } },
     },
   });
