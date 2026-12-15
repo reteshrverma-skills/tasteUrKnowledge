@@ -96,6 +96,12 @@ export function ProfileCard({
  * The profile card laid out wide: initial, name and ID on the left, the
  * counts as tiles across the rest. Used where it spans the whole page.
  */
+/** "Nayasha Verma" -> "Nayasha", for the greeting; up to 12 letters. */
+function firstName(name: string): string {
+  const first = name.trim().split(/\s+/)[0] || "there";
+  return first.length > 12 ? `${first.slice(0, 12)}…` : first;
+}
+
 export function ProfileBanner({ name, subtitle, userId, stats }: ProfileCardData) {
   return (
     <section className="card overflow-hidden flex flex-col md:flex-row">
@@ -108,6 +114,20 @@ export function ProfileBanner({ name, subtitle, userId, stats }: ProfileCardData
           <p className="text-sm text-white/85">{subtitle}</p>
           <p className="text-xs text-white/70 mt-0.5">@{userId}</p>
         </div>
+        {/* The boy waves (gif); the speech bubble is drawn here so it fits the name.
+            Negative margins keep the banner as tall as the name block. */}
+        <span className="ml-auto -my-4 flex shrink-0 items-start">
+          {/* eslint-disable-next-line @next/next/no-img-element -- animated gif, no optimisation wanted */}
+          <img src="/welcome.gif" alt="" width={110} height={96} className="h-24 w-[110px]" />
+          <span className="welcome-pop relative -ml-7 mt-1.5 flex flex-col items-center rounded-[1.25rem] border-2 border-[#1d4ed8] bg-white px-4 py-1.5 font-display font-bold leading-tight text-[#0b3aa4] shadow-sm">
+            <span className="text-sm">Hi</span>
+            <span className="whitespace-nowrap text-base">{firstName(name)}!</span>
+            <span
+              aria-hidden
+              className="absolute -left-1.5 bottom-3 h-3 w-3 rotate-45 border-b-2 border-l-2 border-[#1d4ed8] bg-white"
+            />
+          </span>
+        </span>
       </div>
       <dl
         className={`flex-1 grid grid-cols-2 gap-3 p-4 ${
