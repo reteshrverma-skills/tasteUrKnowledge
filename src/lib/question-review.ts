@@ -1,4 +1,5 @@
 import { prisma } from "@/lib/prisma";
+import { clearBankCache } from "@/lib/bank-cache";
 import { displayName } from "@/lib/english";
 import { sortDifficulties } from "@/lib/student";
 import { difficultyLevelFrom, type DifficultyLevel, type ReviewStatus } from "@/lib/review-status";
@@ -219,6 +220,9 @@ export async function setQuestionReview(
       : subject === "vr"
       ? await prisma.gsVrQuestion.updateMany(args)
       : await prisma.gsNvrQuestion.updateMany(args);
+  // Students see only approved Non-Verbal questions, so the cached level and
+  // topic lists must pick up the change now rather than at 03:00.
+  if (count && subject === "nvr") clearBankCache("nvr-");
   return count;
 }
 

@@ -82,9 +82,19 @@ export function cachedUntilFlush<A extends unknown[], R>(
   };
 }
 
-/** Empties the cache; the next page view reads the bank afresh. */
-export function clearBankCache(): number {
-  const size = store.size;
-  store.clear();
-  return size;
+/** Empties the cache - or only the lists whose name starts with `prefix`; the next page view reads the bank afresh. */
+export function clearBankCache(prefix?: string): number {
+  if (!prefix) {
+    const size = store.size;
+    store.clear();
+    return size;
+  }
+  let removed = 0;
+  for (const key of [...store.keys()]) {
+    if (key.startsWith(prefix)) {
+      store.delete(key);
+      removed++;
+    }
+  }
+  return removed;
 }

@@ -55,13 +55,21 @@ export interface NvrTopicGroup {
   count: number;
 }
 
-/** Every difficulty that actually has questions behind it. */
+/**
+ * Students only ever see Non-Verbal questions an admin has approved
+ * (status A, migration 075): the levels, topics, counts and draws below all
+ * filter on it. Marking a finished round does not, so a question un-approved
+ * mid-round is still marked.
+ */
+export const NVR_APPROVED = { status: "A" } as const;
+
+/** Every difficulty that actually has approved questions behind it. */
 export const availableNvrLevels = cachedUntilFlush(
   "nvr-levels",
   async (programme: string): Promise<string[]> => {
     const rows = await prisma.gsNvrQuestion.groupBy({
       by: ["stage"],
-      where: { programmeCode: programme },
+      where: { programmeCode: programme, ...NVR_APPROVED },
       _count: { _all: true },
     });
 
@@ -80,6 +88,7 @@ export const nvrTopicsForLevel = cachedUntilFlush(
       by: ["topic", "subTopic"],
       where: {
         programmeCode: programme,
+        ...NVR_APPROVED,
         stage: { equals: level, mode: "insensitive" },
       },
       _count: { _all: true },
@@ -154,6 +163,7 @@ export async function randomNvrQuestionIds(
   const rows = await prisma.gsNvrQuestion.findMany({
     where: {
       programmeCode: programme,
+      ...NVR_APPROVED,
       subTopic: { equals: subTopic, mode: "insensitive" },
       stage: { equals: level, mode: "insensitive" },
       ...(topic ? { topic: { equals: topic, mode: "insensitive" } } : {}),
@@ -174,6 +184,7 @@ export async function randomNvrQuestionIdsForTopic(
   const rows = await prisma.gsNvrQuestion.findMany({
     where: {
       programmeCode: programme,
+      ...NVR_APPROVED,
       topic: { equals: topic, mode: "insensitive" },
       stage: { equals: level, mode: "insensitive" },
     },

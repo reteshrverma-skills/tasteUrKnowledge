@@ -4,6 +4,7 @@ import { getSessionOrThrow } from "@/lib/auth";
 import {
   allowedLevels,
   canAccessLevel,
+  NVR_APPROVED,
   nvrQuestionPublicSelect,
   randomNvrQuestionIds,
   randomNvrQuestionIdsForTopic,
@@ -54,7 +55,7 @@ export async function GET(request: NextRequest) {
     }
 
     const rows = await prisma.gsNvrQuestion.findMany({
-      where: { id: { in: ids }, programmeCode: session.programme },
+      where: { id: { in: ids }, programmeCode: session.programme, ...NVR_APPROVED },
       select: nvrQuestionPublicSelect,
     });
 
