@@ -3,7 +3,7 @@ import { redirect } from "next/navigation";
 import { getSession } from "@/lib/auth";
 import { programmeOf } from "@/lib/programme";
 import { WelcomeCard } from "@/app/dashboard/StudentHome";
-import { STORY_STAGES, adminStories, type StoryStatus } from "@/lib/story-cloze";
+import { STORY_STAGES, adminStories, adminStoryCounts, type StoryStatus } from "@/lib/story-cloze";
 import { StoryRow } from "./StoryRow";
 
 const STATUS: Record<StoryStatus, { label: string; cls: string }> = {
@@ -30,8 +30,12 @@ export default async function AdminStoryClozePage({
   if (!session || session.userType !== "ADMIN") redirect("/login");
   const params = await searchParams;
   const stage = STORY_STAGES.find((s) => s === params.stage) ?? null;
-  const status = (["draft", "approved", "rejected"] as const).find((s) => s === params.status) ?? null;
-  const stories = await adminStories(programmeOf(session), stage, status);
+  // No "All" status: the list always shows one status, drafts first.
+  const status = (["draft", "approved", "rejected"] as const).find((s) => s === params.status) ?? "draft";
+  const [stories, counts] = await Promise.all([
+    adminStories(programmeOf(session), stage, status),
+    adminStoryCounts(programmeOf(session), stage, status),
+  ]);
 
   const chip = (active: boolean) =>
     `chip chip-lg border transition ${active ? "bg-brand text-white border-brand" : "bg-surface text-ink border-line-strong hover:border-brand"}`;
@@ -48,17 +52,20 @@ export default async function AdminStoryClozePage({
       <div className="card p-5 space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex flex-wrap gap-2">
-            <Link href={href(null, status)} className={chip(!stage)}>All stages</Link>
+            <Link href={href(null, status)} className={chip(!stage)}>All stages ({counts.allStages})</Link>
             {STORY_STAGES.map((s) => (
-              <Link key={s} href={href(s, status)} className={chip(s === stage)}>{s}</Link>
+              <Link key={s} href={href(s, status)} className={chip(s === stage)}>
+                {s} ({counts.byStage[s] ?? 0})
+              </Link>
             ))}
           </div>
           <Link href="/admin/story-cloze/new" className="btn-primary px-4 py-2 text-sm">+ New story</Link>
         </div>
         <div className="flex flex-wrap gap-2">
-          <Link href={href(stage, null)} className={chip(!status)}>All</Link>
           {(Object.keys(STATUS) as StoryStatus[]).map((s) => (
-            <Link key={s} href={href(stage, s)} className={chip(s === status)}>{STATUS[s].label}</Link>
+            <Link key={s} href={href(stage, s)} className={chip(s === status)}>
+              {STATUS[s].label} ({counts.byStatus[s] ?? 0})
+            </Link>
           ))}
         </div>
       </div>

@@ -226,6 +226,7 @@ export function SubjectPost({
   name,
   blurb,
   detail,
+  extra,
   tile,
   mark,
   href,
@@ -237,6 +238,8 @@ export function SubjectPost({
   board?: string;
   /** e.g. "1,240 questions"; ignored while the subject is coming soon. */
   detail?: string;
+  /** A second count with its own label, e.g. English's "2 cloze stories". */
+  extra?: string;
   tile: string;
   mark: string;
   href?: string;
@@ -258,11 +261,18 @@ export function SubjectPost({
             </span>
           )}
           {href ? (
-            detail && (
-              <span className="rounded-full bg-good-tint px-2 py-0.5 text-xs font-medium text-good tabular">
-                {detail}
-              </span>
-            )
+            <>
+              {detail && (
+                <span className="rounded-full bg-good-tint px-2 py-0.5 text-xs font-medium text-good tabular">
+                  {detail}
+                </span>
+              )}
+              {extra && (
+                <span className="rounded-full bg-brand-tint px-2 py-0.5 text-xs font-medium text-brand tabular">
+                  {extra}
+                </span>
+              )}
+            </>
           ) : (
             <span className="rounded-full bg-warm-tint px-2 py-0.5 text-xs font-medium text-warm">
               Coming soon

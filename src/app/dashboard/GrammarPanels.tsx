@@ -6,6 +6,17 @@ import { SidePanel, SubjectPost, SubjectsHeading } from "./StudentHome";
 
 type GrammarHome = Awaited<ReturnType<typeof loadGrammarHome>>;
 
+/** "1,200 questions" or "15 comprehensions"; Story Cloze has its own label. */
+function subjectDetail(count: number, countsQuestions: boolean): string {
+  if (countsQuestions) return `${count.toLocaleString()} questions`;
+  return `${count} comprehension${count === 1 ? "" : "s"}`;
+}
+
+/** English's Story Cloze label, e.g. "2 cloze stories". */
+function clozeDetail(cloze: number): string | undefined {
+  return cloze > 0 ? `${cloze} cloze ${cloze === 1 ? "story" : "stories"}` : undefined;
+}
+
 /**
  * One mark and one line per subject, so a child recognises where they are
  * going before reading the word.
@@ -44,7 +55,7 @@ export function GrammarSubjectList({ subjects }: { subjects: GrammarHome["subjec
   return (
     <>
       <SubjectsHeading />
-      {subjects.map(({ name, count, countsQuestions }) => {
+      {subjects.map(({ name, count, countsQuestions, cloze }) => {
         const style = SUBJECT_STYLES[name] ?? FALLBACK_STYLE;
         return (
           <SubjectPost
@@ -53,12 +64,9 @@ export function GrammarSubjectList({ subjects }: { subjects: GrammarHome["subjec
             blurb={style.blurb}
             tile={style.tile}
             mark={style.mark}
-            detail={
-              countsQuestions
-                ? `${count.toLocaleString()} questions`
-                : `${count} comprehension${count === 1 ? "" : "s"}`
-            }
-            href={count > 0 ? `/dashboard/subject/${encodeURIComponent(name)}` : undefined}
+            detail={count > 0 || !cloze ? subjectDetail(count, countsQuestions) : undefined}
+            extra={clozeDetail(cloze)}
+            href={count + cloze > 0 ? `/dashboard/subject/${encodeURIComponent(name)}` : undefined}
           />
         );
       })}
@@ -91,9 +99,9 @@ export function GrammarSubjectColumns({
         Pick a subject for practice
       </h2>
       <div className={cols}>
-        {subjects.map(({ name, count, countsQuestions }) => {
+        {subjects.map(({ name, count, countsQuestions, cloze }) => {
           const style = SUBJECT_STYLES[name] ?? FALLBACK_STYLE;
-          const href = count > 0 ? `/dashboard/subject/${encodeURIComponent(name)}` : undefined;
+          const href = count + cloze > 0 ? `/dashboard/subject/${encodeURIComponent(name)}` : undefined;
           return (
             <article key={name} className={`card p-5 flex flex-col ${href ? "" : "opacity-80"}`}>
               <span
@@ -104,10 +112,17 @@ export function GrammarSubjectColumns({
               </span>
               <h3 className="mt-3 font-semibold text-ink">{name}</h3>
               {href ? (
-                <span className="mt-1 self-start rounded-full bg-good-tint px-2 py-0.5 text-xs font-medium text-good tabular">
-                  {countsQuestions
-                    ? `${count.toLocaleString()} questions`
-                    : `${count} comprehension${count === 1 ? "" : "s"}`}
+                <span className="mt-1 flex flex-wrap gap-1.5">
+                  {(count > 0 || !cloze) && (
+                    <span className="rounded-full bg-good-tint px-2 py-0.5 text-xs font-medium text-good tabular">
+                      {subjectDetail(count, countsQuestions)}
+                    </span>
+                  )}
+                  {cloze > 0 && (
+                    <span className="rounded-full bg-brand-tint px-2 py-0.5 text-xs font-medium text-brand tabular">
+                      {clozeDetail(cloze)}
+                    </span>
+                  )}
                 </span>
               ) : (
                 <span className="mt-1 self-start rounded-full bg-warm-tint px-2 py-0.5 text-xs font-medium text-warm">

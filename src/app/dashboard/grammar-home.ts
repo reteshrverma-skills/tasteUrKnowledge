@@ -36,7 +36,7 @@ export const loadGrammarHome = cache(async (session: Session | null) => {
 
   // Independent reads, so they go to the database together rather than
   // one after another.
-  const [subjectRows, compCounts, mathsCount, nvrCount, vrCount, focusTopics] = await Promise.all([
+  const [subjectRows, compCounts, mathsCount, nvrCount, vrCount, clozeCount, focusTopics] = await Promise.all([
     // Subjects come from the Subject table, but the four canonical ones are
     // always shown so a student never lands on an empty page.
     prisma.subject.findMany({
@@ -58,6 +58,8 @@ export const loadGrammarHome = cache(async (session: Session | null) => {
     prisma.gsMathsQuestion.count({ where: { programmeCode: programme } }),
     prisma.gsNvrQuestion.count({ where: { programmeCode: programme } }),
     prisma.gsVrQuestion.count({ where: { programmeCode: programme } }),
+    // Approved Story Cloze stories, shown on the English card beside its comprehensions.
+    prisma.gsStoryCloze.count({ where: { programmeCode: programme, status: "approved" } }),
     // What a parent has asked this child to work on.
     session?.userType === "STUDENT"
       ? focusFor(session.userId)
@@ -84,7 +86,8 @@ export const loadGrammarHome = cache(async (session: Session | null) => {
         : isVrSubject(name)
         ? vrCount
         : compCounts.find((row) => row.subjectName?.toLowerCase() === lower)?._count._all ?? 0;
-    return { name, count, countsQuestions };
+    const cloze = lower === "english" ? clozeCount : 0;
+    return { name, count, countsQuestions, cloze };
   });
 
   return { subjects, focusTopics };
