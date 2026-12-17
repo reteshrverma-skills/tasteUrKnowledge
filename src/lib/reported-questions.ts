@@ -1,4 +1,5 @@
 import { prisma } from "@/lib/prisma";
+import { vrQuestText } from "@/lib/vr-wording";
 import { displayName } from "@/lib/english";
 import { normaliseOption } from "@/lib/tracker";
 import { PARENT_CONTACT_SELECT, parentContact, type ParentContact } from "@/lib/parent-contact";
@@ -114,7 +115,7 @@ async function questionRows(subject: ReportSubject, ids: bigint[]) {
       prisma.gsVrQuestion.findMany(gifArgs),
     ]);
     const gifIds = new Set(withGif.map((q) => q.id));
-    return rows.map((q) => ({ ...q, figure: null, hasGif: gifIds.has(q.id) }));
+    return rows.map((q) => ({ ...q, quest: vrQuestText(q.quest, q.subTopic), figure: null, hasGif: gifIds.has(q.id) }));
   }
   const [rows, withGif] = await Promise.all([
     prisma.gsNvrQuestion.findMany({

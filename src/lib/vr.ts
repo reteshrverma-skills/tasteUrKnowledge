@@ -1,4 +1,5 @@
 import { prisma } from "@/lib/prisma";
+import { vrQuestText } from "@/lib/vr-wording";
 import { cachedUntilFlush } from "@/lib/bank-cache";
 import { normaliseOption } from "@/lib/tracker";
 import { sortDifficulties, type TestScore } from "@/lib/student";
@@ -158,7 +159,7 @@ export async function randomVrRound(
   return ids
     .map((id) => byId.get(id))
     .filter((q): q is NonNullable<typeof q> => Boolean(q))
-    .map((q) => ({ ...q, id: Number(q.id) }));
+    .map((q) => ({ ...q, id: Number(q.id), quest: vrQuestText(q.quest, q.subTopic) }));
 }
 
 /** The answer and explanations for graded questions, keyed by numeric id. */
@@ -182,7 +183,7 @@ export async function vrAnswerKey(programme: string, ids: bigint[]) {
   return new Map(
     rows.map((q) => [
       Number(q.id),
-      { ...q, id: Number(q.id), ansChoice: normaliseOption(q.ansChoice) },
+      { ...q, id: Number(q.id), quest: vrQuestText(q.quest, q.subTopic), ansChoice: normaliseOption(q.ansChoice) },
     ])
   );
 }
@@ -274,6 +275,7 @@ export async function vrTestReview(testId: number, studentId: number) {
           question: {
             select: {
               quest: true,
+              subTopic: true,
               optionA: true,
               optionB: true,
               optionC: true,
@@ -306,6 +308,7 @@ export async function vrTestReview(testId: number, studentId: number) {
     ...test,
     questions: test.questions.map((r) => ({
       ...r,
+      question: r.question && { ...r.question, quest: vrQuestText(r.question.quest, r.question.subTopic) },
       hasGif: r.questionId != null && gifIds.has(r.questionId),
     })),
   };

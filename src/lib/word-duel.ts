@@ -1,6 +1,7 @@
 import { randomInt } from "node:crypto";
 import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
+import { vrQuestText } from "@/lib/vr-wording";
 import { normaliseOption } from "@/lib/tracker";
 import { entitlementColumnFor, sortDifficulties } from "@/lib/student";
 
@@ -59,8 +60,8 @@ function poolWhere(programme: string, stage?: string): Prisma.GsVrQuestionWhereI
       { subTopic: { startsWith: "synonym", mode: "insensitive" } },
       { subTopic: { startsWith: "antonym", mode: "insensitive" } },
     ],
-    adminReviewedAt: { not: null },
-    adminRejectReason: null,
+    // Approved only (migration 075).
+    status: "A",
   };
 }
 
@@ -523,7 +524,7 @@ async function present(playerId: bigint, order: number, questionId: bigint, msLe
   const [q, player] = await Promise.all([
     prisma.gsVrQuestion.findUnique({
       where: { id: questionId },
-      select: { quest: true, optionA: true, optionB: true, optionC: true, optionD: true, optionE: true },
+      select: { quest: true, subTopic: true, optionA: true, optionB: true, optionC: true, optionD: true, optionE: true },
     }),
     prisma.gsVrDuelPlayer.findUnique({ where: { id: playerId }, select: { score: true } }),
   ]);
@@ -531,7 +532,7 @@ async function present(playerId: bigint, order: number, questionId: bigint, msLe
   return {
     order,
     total: DUEL_QUESTIONS,
-    quest: q?.quest ?? "This question is no longer available.",
+    quest: vrQuestText(q?.quest, q?.subTopic) ?? "This question is no longer available.",
     options: OPTION_LETTERS.flatMap((label, i) => (texts[i]?.trim() ? [{ label, text: texts[i]!.trim() }] : [])),
     msLeft: Math.max(0, Math.round(msLeft)),
     score: player?.score ?? 0,
@@ -741,6 +742,7 @@ export async function duelView(duelId: bigint, studentId: number) {
       select: {
         id: true,
         quest: true,
+        subTopic: true,
         optionA: true,
         optionB: true,
         optionC: true,
@@ -760,7 +762,7 @@ export async function duelView(duelId: bigint, studentId: number) {
       return [
         {
           order: w.questionOrder,
-          quest: q.quest ?? "",
+          quest: vrQuestText(q.quest, q.subTopic) ?? "",
           chosenOption: w.chosenOption,
           chosenText: textOf(q, w.chosenOption),
           correctOption: correct,

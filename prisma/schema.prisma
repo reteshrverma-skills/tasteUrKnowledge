@@ -384,6 +384,10 @@ model GsMathsQuestion {
   adminReviewer     UserProfile? @relation("MathsAdminReview", fields: [adminReviewedBy], references: [id], onDelete: SetNull)
   /// Why the admin rejected it (migration 066); null when approved or not reviewed.
   adminRejectReason String?
+  /// Review status (migration 075): N new (default for every insert),
+  /// A approved, R rejected. Kept in step with the columns above by
+  /// setQuestionReview.
+  status            String       @default("N") @db.Char(1)
   /// Easy, Medium or Hard, set by an admin on /admin/review (migration 069).
   difficultyLevel   String?
 
@@ -457,6 +461,10 @@ model GsNvrQuestion {
   adminReviewer     UserProfile? @relation("NvrAdminReview", fields: [adminReviewedBy], references: [id], onDelete: SetNull)
   /// Why the admin rejected it (migration 066); null when approved or not reviewed.
   adminRejectReason String?
+  /// Review status (migration 075): N new (default for every insert),
+  /// A approved, R rejected. Kept in step with the columns above by
+  /// setQuestionReview.
+  status            String       @default("N") @db.Char(1)
   /// Easy, Medium or Hard, set by an admin on /admin/review (migration 069).
   difficultyLevel   String?
 
@@ -717,10 +725,19 @@ model GsVrQuestion {
   adminReviewer     UserProfile? @relation("VrAdminReview", fields: [adminReviewedBy], references: [id], onDelete: SetNull)
   /// Why the admin rejected it (migration 066); null when approved or not reviewed.
   adminRejectReason String?
+  /// Review status (migration 075): N new (default for every insert),
+  /// A approved, R rejected. Kept in step with the columns above by
+  /// setQuestionReview.
+  status            String       @default("N") @db.Char(1)
   /// Easy, Medium or Hard, set by an admin on /admin/review (migration 069).
   difficultyLevel   String?
+  /// Where the question came from when not written for the bank (migration
+  /// 076): null for the bank, "SC" for one made from a Story Cloze word.
+  includedFrom      String?      @db.VarChar(10)
 
   trackerRows TestTrackerVr[]
+  /// Story Cloze blanks whose answer word uses this question (migration 077).
+  storyClozeBlanks GsStoryClozeBlank[]
 
   /// Grammar School, GCSE or A-Level (migration 032). Every student query
   /// filters on it, so a child only ever sees their own programme's content.
@@ -728,6 +745,7 @@ model GsVrQuestion {
   programme     Programme @relation(fields: [programmeCode], references: [code], onUpdate: Cascade, onDelete: Restrict)
 
   @@index([programmeCode, topic, subTopic, stage], map: "gsQuestionsVR_programme_topic_level_idx")
+  @@index([includedFrom], map: "gsQuestionsVR_includedFrom_idx")
   @@map("gsQuestionsVR")
 }
 
@@ -1265,8 +1283,13 @@ model GsStoryClozeBlank {
   blankNo     Int          @db.SmallInt
   answer      String       @db.VarChar(60)
   explanation String?
+  /// The Verbal question for this answer word (migration 077); null until
+  /// linked. The same word in several stories can share one question.
+  ansVRQuestionID BigInt?
+  ansVRQuestion   GsVrQuestion? @relation(fields: [ansVRQuestionID], references: [id], onUpdate: Cascade, onDelete: SetNull)
 
   @@unique([storyId, blankNo], map: "gsStoryClozeBlank_storyId_blankNo_key")
+  @@index([ansVRQuestionID], map: "gsStoryClozeBlank_ansVRQuestionID_idx")
   @@map("gsStoryClozeBlank")
 }
 

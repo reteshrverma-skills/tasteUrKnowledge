@@ -10,6 +10,8 @@ import { questionContents, type QuestionContent, type ReportSubject } from "@/li
  * one approved or rejected, with a reason. The question row keeps when and by
  * which admin (adminReviewedAt / adminReviewedBy, migration 064) and, for a
  * rejection, why (adminRejectReason, migration 066). Undoing clears all three.
+ * The one-letter status (migration 075) says the same at a glance - N new,
+ * A approved, R rejected - and is what the lists filter on.
  */
 
 export {
@@ -41,10 +43,13 @@ export interface BankQuestion extends QuestionContent {
   difficultyLevel: DifficultyLevel | null;
 }
 
+/** The status letter stored on a question (migration 075). */
+export const STATUS_LETTER = { todo: "N", approved: "A", rejected: "R" } as const satisfies Record<ReviewStatus, string>;
+
 const STATUS_WHERE = {
-  todo: { adminReviewedAt: null },
-  approved: { adminReviewedAt: { not: null }, adminRejectReason: null },
-  rejected: { adminReviewedAt: { not: null }, adminRejectReason: { not: null } },
+  todo: { status: STATUS_LETTER.todo },
+  approved: { status: STATUS_LETTER.approved },
+  rejected: { status: STATUS_LETTER.rejected },
 } as const;
 
 function whereOf(programme: string, f: Partial<ReviewFilter>) {
@@ -144,7 +149,7 @@ export async function reviewQuestions(
     orderBy: [{ topic: "asc" as const }, { subTopic: "asc" as const }, { id: "asc" as const }],
     skip: (page - 1) * REVIEW_PAGE_SIZE,
     take: REVIEW_PAGE_SIZE,
-    select: { id: true, adminReviewedAt: true, adminReviewedBy: true, adminRejectReason: true, difficultyLevel: true },
+    select: { id: true, status: true, adminReviewedAt: true, adminReviewedBy: true, adminRejectReason: true, difficultyLevel: true },
   };
   const rows =
     subject === "maths"
@@ -169,7 +174,7 @@ export async function reviewQuestions(
     const rejectReason = r?.adminRejectReason ?? null;
     return {
       ...q,
-      status: !r?.adminReviewedAt ? "todo" : rejectReason !== null ? "rejected" : "approved",
+      status: r?.status === STATUS_LETTER.approved ? "approved" : r?.status === STATUS_LETTER.rejected ? "rejected" : "todo",
       rejectReason,
       difficultyLevel: difficultyLevelFrom(r?.difficultyLevel),
       reviewedAt: r?.adminReviewedAt ?? null,
@@ -200,8 +205,9 @@ export async function setQuestionReview(
     },
     data:
       action.kind === "undo"
-        ? { adminReviewedAt: null, adminReviewedBy: null, adminRejectReason: null }
+        ? { status: STATUS_LETTER.todo, adminReviewedAt: null, adminReviewedBy: null, adminRejectReason: null }
         : {
+            status: action.kind === "reject" ? STATUS_LETTER.rejected : STATUS_LETTER.approved,
             adminReviewedAt: new Date(),
             adminReviewedBy: BigInt(adminId),
             adminRejectReason: action.kind === "reject" ? action.reason : null,
