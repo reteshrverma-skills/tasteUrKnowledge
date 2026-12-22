@@ -1,4 +1,5 @@
 import { prisma } from "@/lib/prisma";
+import { drawByMix, questionMix } from "@/lib/question-mix";
 import { cachedUntilFlush } from "@/lib/bank-cache";
 import { sortDifficulties } from "@/lib/student";
 
@@ -13,12 +14,6 @@ export { difficultyStyle as nvrLevelStyle } from "@/lib/level-style";
  */
 export const NVR_SUBJECT_NAME = "Non-Verbal";
 export const NVR_SUBJECT_FULL = "Non-Verbal Reasoning";
-
-/** Questions in one round, matching Maths. */
-export const QUESTIONS_PER_NVR_ROUND = 9;
-
-/** A whole-topic test draws wider, again matching Maths. */
-export const QUESTIONS_PER_NVR_TOPIC_TEST = 12;
 
 /**
  * The fields a student may see.
@@ -63,13 +58,18 @@ export interface NvrTopicGroup {
  */
 export const NVR_APPROVED = { status: "A" } as const;
 
+/** The approval filter: none for a Reviewer, who tests questions before approval. */
+export function nvrApproval(reviewer: boolean) {
+  return reviewer ? {} : NVR_APPROVED;
+}
+
 /** Every difficulty that actually has approved questions behind it. */
 export const availableNvrLevels = cachedUntilFlush(
   "nvr-levels",
-  async (programme: string): Promise<string[]> => {
+  async (programme: string, reviewer: boolean): Promise<string[]> => {
     const rows = await prisma.gsNvrQuestion.groupBy({
       by: ["stage"],
-      where: { programmeCode: programme, ...NVR_APPROVED },
+      where: { programmeCode: programme, ...nvrApproval(reviewer) },
       _count: { _all: true },
     });
 
@@ -83,12 +83,12 @@ export const availableNvrLevels = cachedUntilFlush(
  */
 export const nvrTopicsForLevel = cachedUntilFlush(
   "nvr-topics",
-  async (programme: string, level: string): Promise<NvrTopicGroup[]> => {
+  async (programme: string, level: string, reviewer: boolean): Promise<NvrTopicGroup[]> => {
     const rows = await prisma.gsNvrQuestion.groupBy({
       by: ["topic", "subTopic"],
       where: {
         programmeCode: programme,
-        ...NVR_APPROVED,
+        ...nvrApproval(reviewer),
         stage: { equals: level, mode: "insensitive" },
       },
       _count: { _all: true },
@@ -140,17 +140,7 @@ export async function nvrQuestionsForTopic(topic: string, level: string) {
   });
 }
 
-/** Fisher-Yates: every ordering equally likely, unlike sort(() => 0.5 - rnd). */
-function shuffled(ids: number[]): number[] {
-  const out = [...ids];
-  for (let i = out.length - 1; i > 0; i--) {
-    const j = Math.floor(Math.random() * (i + 1));
-    [out[i], out[j]] = [out[j], out[i]];
-  }
-  return out;
-}
-
-/** A random draw from one subtopic at one difficulty. */
+/** A practice round from one subtopic at one difficulty, by the admin's Easy / Medium / Hard mix. */
 export async function randomNvrQuestionIds(
   programme: string,
   subTopic: string,
@@ -158,40 +148,44 @@ export async function randomNvrQuestionIds(
   // Subtopic names repeat across topics ("Compare" sits under several), so
   // the topic keeps the draw inside the frame the student opened.
   topic: string | null = null,
-  take: number = QUESTIONS_PER_NVR_ROUND
+  reviewer = false
 ): Promise<number[]> {
-  const rows = await prisma.gsNvrQuestion.findMany({
-    where: {
-      programmeCode: programme,
-      ...NVR_APPROVED,
-      subTopic: { equals: subTopic, mode: "insensitive" },
-      stage: { equals: level, mode: "insensitive" },
-      ...(topic ? { topic: { equals: topic, mode: "insensitive" } } : {}),
-    },
-    select: { id: true },
-  });
-
-  return shuffled(rows.map((row) => Number(row.id))).slice(0, take);
+  const [rows, mix] = await Promise.all([
+    prisma.gsNvrQuestion.findMany({
+      where: {
+        programmeCode: programme,
+        ...nvrApproval(reviewer),
+        subTopic: { equals: subTopic, mode: "insensitive" },
+        stage: { equals: level, mode: "insensitive" },
+        ...(topic ? { topic: { equals: topic, mode: "insensitive" } } : {}),
+      },
+      select: { id: true, difficultyLevel: true },
+    }),
+    questionMix("practice"),
+  ]);
+  return drawByMix(rows, mix).map((row) => Number(row.id));
 }
 
-/** A random draw across every subtopic of one topic. */
+/** A Mixed practice round across every subtopic of one topic, by the "mixed" mix. */
 export async function randomNvrQuestionIdsForTopic(
   programme: string,
   topic: string,
   level: string,
-  take: number = QUESTIONS_PER_NVR_TOPIC_TEST
+  reviewer = false
 ): Promise<number[]> {
-  const rows = await prisma.gsNvrQuestion.findMany({
-    where: {
-      programmeCode: programme,
-      ...NVR_APPROVED,
-      topic: { equals: topic, mode: "insensitive" },
-      stage: { equals: level, mode: "insensitive" },
-    },
-    select: { id: true },
-  });
-
-  return shuffled(rows.map((row) => Number(row.id))).slice(0, take);
+  const [rows, mix] = await Promise.all([
+    prisma.gsNvrQuestion.findMany({
+      where: {
+        programmeCode: programme,
+        ...nvrApproval(reviewer),
+        topic: { equals: topic, mode: "insensitive" },
+        stage: { equals: level, mode: "insensitive" },
+      },
+      select: { id: true, difficultyLevel: true },
+    }),
+    questionMix("mixed"),
+  ]);
+  return drawByMix(rows, mix).map((row) => Number(row.id));
 }
 
 /**

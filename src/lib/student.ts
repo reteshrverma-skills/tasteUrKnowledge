@@ -1,5 +1,5 @@
 import { prisma } from "@/lib/prisma";
-import type { Session } from "@/lib/auth";
+import { isReviewer, type Session } from "@/lib/auth";
 import { paymentsEnforced, subscriptionFor } from "@/lib/billing";
 
 /**
@@ -109,6 +109,8 @@ export async function allowedLevels(
   session: Session | null
 ): Promise<LevelAccess> {
   if (session?.userType === "ADMIN") return "all";
+  // A Reviewer tests content at every stage.
+  if (await isReviewer(session)) return "all";
 
   const studentId = await resolveStudentId(session);
   if (studentId === null) return [];

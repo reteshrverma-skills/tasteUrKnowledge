@@ -1,4 +1,5 @@
 import { prisma } from "@/lib/prisma";
+import { drawByMix, questionMix } from "@/lib/question-mix";
 import { vrQuestText } from "@/lib/vr-wording";
 import { cachedUntilFlush } from "@/lib/bank-cache";
 import { normaliseOption } from "@/lib/tracker";
@@ -19,12 +20,6 @@ export { difficultyStyle as vrLevelStyle } from "@/lib/level-style";
 /** The name on the subject tile, matched case-insensitively. */
 export const VR_SUBJECT_NAME = "Verbal";
 export const VR_SUBJECT_FULL = "Verbal Reasoning";
-
-/** How many questions a subtopic round serves, when enough exist. */
-export const QUESTIONS_PER_VR_ROUND = 9;
-
-/** A whole-topic test draws across every subtopic in the topic. */
-export const QUESTIONS_PER_VR_TOPIC_TEST = 12;
 
 /** Questions with no topic set still need somewhere to live. */
 const UNGROUPED_TOPIC = "Other";
@@ -112,16 +107,6 @@ export const vrTopicsForLevel = cachedUntilFlush(
   }
 );
 
-function shuffled<T>(items: T[]): T[] {
-  const out = [...items];
-  // Fisher-Yates: every ordering equally likely.
-  for (let i = out.length - 1; i > 0; i--) {
-    const j = Math.floor(Math.random() * (i + 1));
-    [out[i], out[j]] = [out[j], out[i]];
-  }
-  return out;
-}
-
 /**
  * A random round: one subtopic of one topic, or - with no subtopic - a wider
  * test across every subtopic of the topic. Returned in the shuffled order,
@@ -133,7 +118,6 @@ export async function randomVrRound(
   topic: string | null,
   subTopic: string | null
 ) {
-  const take = subTopic ? QUESTIONS_PER_VR_ROUND : QUESTIONS_PER_VR_TOPIC_TEST;
   const rows = await prisma.gsVrQuestion.findMany({
     where: {
       programmeCode: programme,
@@ -145,10 +129,12 @@ export async function randomVrRound(
       // inside the frame the student opened.
       ...(topic ? { topic: { equals: topic, mode: "insensitive" } } : {}),
     },
-    select: { id: true },
+    select: { id: true, difficultyLevel: true },
   });
 
-  const ids = shuffled(rows.map((row) => row.id)).slice(0, take);
+  // One subtopic is a practice round; a whole topic is Mixed practice.
+  const mix = await questionMix(subTopic ? "practice" : "mixed");
+  const ids = drawByMix(rows, mix).map((row) => row.id);
   if (ids.length === 0) return [];
 
   const questions = await prisma.gsVrQuestion.findMany({

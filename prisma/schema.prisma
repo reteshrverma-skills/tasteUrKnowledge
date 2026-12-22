@@ -74,6 +74,9 @@ model UserProfile {
   /// True for teachers, who sign in on several classroom devices at once; the
   /// one-session rule applies to everyone else.
   allowMultipleSessions Boolean @default(false)
+  /// Reviewer (migration 079): a student login that also opens every stage
+  /// and content still waiting for approval, to test it. Set on /admin/reviewers.
+  isReviewer       Boolean   @default(false)
   /// bcrypt hash of a teacher's 4-digit PIN, which ends a pupil's turn on a
   /// classroom device and returns it to the teacher's screen.
   pinHash               String?
@@ -125,6 +128,7 @@ model UserProfile {
   storiesCreated   GsStoryCloze[]           @relation("StoryClozeCreatedBy")
   storiesReviewed  GsStoryCloze[]           @relation("StoryClozeReviewedBy")
   storyAttempts    GsStoryClozeAttempt[]
+  questionMixes    GsQuestionMix[]
 
   /// Grammar School, GCSE or A-Level (migration 032). Every student query
   /// filters on it, so a child only ever sees their own programme's content.
@@ -1324,4 +1328,19 @@ model GsStoryClozeAttemptBlank {
 
   @@unique([attemptId, blankNo], map: "gsStoryClozeAttemptBlank_attemptId_blankNo_key")
   @@map("gsStoryClozeAttemptBlank")
+}
+
+/// How many Easy / Medium / Hard questions each kind of series draws
+/// (migration 078): "practice" (one subtopic), "mixed" (a whole topic) and
+/// "duel" (Word Duel). Admins set them on /admin/question-mix.
+model GsQuestionMix {
+  mixKey    String       @id @db.VarChar(20)
+  easy      Int          @db.SmallInt
+  medium    Int          @db.SmallInt
+  hard      Int          @db.SmallInt
+  updatedAt DateTime     @default(now()) @db.Timestamptz(3)
+  updatedBy BigInt?
+  updater   UserProfile? @relation(fields: [updatedBy], references: [id], onUpdate: Cascade, onDelete: SetNull)
+
+  @@map("gsQuestionMix")
 }

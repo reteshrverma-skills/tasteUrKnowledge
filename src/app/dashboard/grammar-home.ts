@@ -1,11 +1,11 @@
 import { cache } from "react";
 import { studentCallName, studentFullName, studentHandle } from "@/lib/nickname-rules";
 import { prisma } from "@/lib/prisma";
-import type { Session } from "@/lib/auth";
+import { isReviewer, type Session } from "@/lib/auth";
 import { programmeOf } from "@/lib/programme";
-import { APPROVED_COMP, SUBJECT_ORDER } from "@/lib/english";
+import { SUBJECT_ORDER, compApproval } from "@/lib/english";
 import { MATHS_SUBJECT_NAME } from "@/lib/maths";
-import { NVR_SUBJECT_NAME } from "@/lib/nvr";
+import { NVR_SUBJECT_NAME, nvrApproval } from "@/lib/nvr";
 import { isVrSubject } from "@/lib/vr";
 import { pupilSchoolFor } from "@/lib/school-logo";
 import { openFocusTopics, type FocusTopic } from "@/lib/focus";
@@ -33,6 +33,8 @@ const focusFor = cache(openFocusTopics);
 export const loadGrammarHome = cache(async (session: Session | null) => {
   // Counts only this programme's content.
   const programme = programmeOf(session);
+  // A Reviewer's counts include content still waiting for approval.
+  const reviewer = await isReviewer(session);
 
   // Independent reads, so they go to the database together rather than
   // one after another.
@@ -49,7 +51,7 @@ export const loadGrammarHome = cache(async (session: Session | null) => {
     prisma.gsEnglishComp.groupBy({
       by: ["subjectName"],
       // Counts only what a student can open.
-      where: { ...APPROVED_COMP, programmeCode: programme },
+      where: { ...compApproval(reviewer), programmeCode: programme },
       _count: { _all: true },
     }),
     // Maths, Non-Verbal and Verbal each live in their own table, counted as
@@ -57,10 +59,10 @@ export const loadGrammarHome = cache(async (session: Session | null) => {
     // reads as "Coming soon" however much content it actually has.
     prisma.gsMathsQuestion.count({ where: { programmeCode: programme } }),
     // Non-Verbal counts only approved questions - all students can open.
-    prisma.gsNvrQuestion.count({ where: { programmeCode: programme, status: "A" } }),
+    prisma.gsNvrQuestion.count({ where: { programmeCode: programme, ...nvrApproval(reviewer) } }),
     prisma.gsVrQuestion.count({ where: { programmeCode: programme } }),
     // Approved Story Cloze stories, shown on the English card beside its comprehensions.
-    prisma.gsStoryCloze.count({ where: { programmeCode: programme, status: "approved" } }),
+    prisma.gsStoryCloze.count({ where: { programmeCode: programme, ...(reviewer ? {} : { status: "approved" }) } }),
     // What a parent has asked this child to work on.
     session?.userType === "STUDENT"
       ? focusFor(session.userId)

@@ -1,13 +1,13 @@
 import { prisma } from "@/lib/prisma";
 import { levelButtonStyle } from "@/lib/level-style";
-import { getSession } from "@/lib/auth";
+import { getSession, isReviewer } from "@/lib/auth";
 import { programmeOf } from "@/lib/programme";
 import Link from "next/link";
 import { LevelLabel } from "../LevelIcon";
 import { redirect } from "next/navigation";
 import {
   COMP_NEWEST_FIRST,
-  APPROVED_COMP,
+  compApproval,
   ENGLISH_SUBJECT_NAME,
   QUESTIONS_PER_COMP_ROUND,
   compWhere,
@@ -71,16 +71,17 @@ export default async function SubjectPage({
   }
 
   const session = await getSession();
+  const reviewer = await isReviewer(session);
 
   // Difficulty levels this student may open (shared with Maths), and the
   // subject's passages: independent, so fetched together.
   const [access, allComps] = await Promise.all([
     allowedLevels(session),
     prisma.gsEnglishComp.findMany({
-      // Only passages an admin has approved are listed.
+      // Only passages an admin has approved are listed (a Reviewer sees all).
       where: {
         ...compWhere(null, name),
-        ...APPROVED_COMP,
+        ...compApproval(reviewer),
         // Only this child's programme: Grammar School, GCSE or A-Level.
         programmeCode: programmeOf(session),
       },
@@ -287,14 +288,14 @@ export default async function SubjectPage({
  */
 async function EnglishChoice({ name }: { name: string }) {
   const session = await getSession();
-  const access = await allowedLevels(session);
+  const [access, reviewer] = await Promise.all([allowedLevels(session), isReviewer(session)]);
   const programme = programmeOf(session);
   const [comps, stories] = await Promise.all([
     prisma.gsEnglishComp.findMany({
-      where: { ...compWhere(null, name), ...APPROVED_COMP, programmeCode: programme },
+      where: { ...compWhere(null, name), ...compApproval(reviewer), programmeCode: programme },
       select: { stage: true },
     }),
-    session ? studentStories(programme, access, session.userId) : Promise.resolve([]),
+    session ? studentStories(programme, access, session.userId, reviewer) : Promise.resolve([]),
   ]);
   const compCount = comps.filter((c) => canonicalLevel(c.stage) && canAccessLevel(access, c.stage)).length;
   const counts: Record<string, string> = {

@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
-import { getSession } from "@/lib/auth";
+import { getSession, isReviewer } from "@/lib/auth";
 import { programmeOf } from "@/lib/programme";
 import { allowedLevels } from "@/lib/student";
 import { playableStory } from "@/lib/story-cloze";
@@ -12,7 +12,8 @@ export default async function StoryPage({ params }: { params: Promise<{ storyId:
   if (!session) redirect("/login");
   const { storyId } = await params;
   if (!/^\d{1,18}$/.test(storyId)) notFound();
-  const story = await playableStory(BigInt(storyId), programmeOf(session), await allowedLevels(session));
+  const [access, reviewer] = await Promise.all([allowedLevels(session), isReviewer(session)]);
+  const story = await playableStory(BigInt(storyId), programmeOf(session), access, reviewer);
   if (!story) notFound();
 
   return (

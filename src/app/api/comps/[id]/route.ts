@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
-import { getSessionOrThrow } from "@/lib/auth";
+import { getSessionOrThrow, isReviewer } from "@/lib/auth";
 import { questionPublicSelect, randomCompQuestionIds } from "@/lib/english";
 import { allowedLevels, canAccessLevel } from "@/lib/student";
 
@@ -47,11 +47,13 @@ export async function GET(
     // them to check one before approving it.
     // Hidden from students until approved, and only ever shown inside the
     // student's own programme. Admins can open any passage to check it.
+    // A Reviewer may open passages still waiting for approval, in their own programme.
     const isAdmin = session.userType === "ADMIN";
+    const reviewer = await isReviewer(session);
     if (
       !comp ||
       (!isAdmin &&
-        (!comp.approvedByAdmin || comp.programmeCode !== session.programme))
+        ((!comp.approvedByAdmin && !reviewer) || comp.programmeCode !== session.programme))
     ) {
       return NextResponse.json(
         { error: "Comprehension not found" },

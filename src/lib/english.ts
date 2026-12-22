@@ -44,6 +44,11 @@ export function compWhere(yearName?: string | null, subjectName?: string | null)
  */
 export const APPROVED_COMP = { approvedByAdmin: true } as const;
 
+/** The approval filter for a student's lists: none for a Reviewer, who tests passages before approval. */
+export function compApproval(reviewer: boolean) {
+  return reviewer ? {} : APPROVED_COMP;
+}
+
 /**
  * Newest comprehension first, wherever comps are listed. createdDate holds a
  * day, not a time, and is empty on older rows, so id breaks ties and orders

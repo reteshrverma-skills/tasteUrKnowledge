@@ -5,9 +5,9 @@ import {
   BASE_POINTS,
   DAILY_DUEL_LIMIT,
   MAX_BONUS,
-  DUEL_QUESTIONS,
   QUESTION_SECONDS,
   SPEED_BONUS,
+  duelSize,
   duelStages,
   myDuels,
   waitingByStage,
@@ -43,10 +43,11 @@ export default async function WordDuelPage() {
     );
   }
 
-  const [stages, waiting, { record, duels }] = await Promise.all([
+  const [stages, waiting, { record, duels }, size] = await Promise.all([
     duelStages(session.programme),
     waitingByStage(session.programme, session.userId),
     myDuels(session.userId),
+    duelSize(),
   ]);
 
   return (
@@ -55,7 +56,7 @@ export default async function WordDuelPage() {
         <div className="card p-5">
           <h1 className="font-display text-xl font-semibold text-ink">Word Duel</h1>
           <p className="mt-1 text-sm text-ink-soft">
-            Challenge another student to {DUEL_QUESTIONS} synonym and antonym questions. You each play in your own
+            Challenge another student to {size} synonym and antonym questions. You each play in your own
             time, with {QUESTION_SECONDS} seconds a question. Faster right answers score more points.
           </p>
         </div>
@@ -84,7 +85,7 @@ export default async function WordDuelPage() {
                 <strong className="text-poor">Wrong answer or time&apos;s up: 0 points.</strong>
               </li>
               <li>
-                Best possible score: <strong className="text-ink">{DUEL_QUESTIONS * (BASE_POINTS + MAX_BONUS)}</strong>.
+                Best possible score: <strong className="text-ink">{size * (BASE_POINTS + MAX_BONUS)}</strong>.
                 Highest points wins; if points are equal, the faster total time wins.
               </li>
             </ul>

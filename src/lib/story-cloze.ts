@@ -220,10 +220,15 @@ export async function storyTitles(programme: string, stage: string): Promise<str
 
 const APPROVED = { status: "approved" } as const;
 
+/** Approved only - except for a Reviewer, who tests every story whatever its status. */
+function storyApproval(reviewer: boolean) {
+  return reviewer ? {} : APPROVED;
+}
+
 /** Approved stories at the stages this student may open, with their last scores. */
-export async function studentStories(programme: string, access: LevelAccess, studentId: number) {
+export async function studentStories(programme: string, access: LevelAccess, studentId: number, reviewer = false) {
   const rows = await prisma.gsStoryCloze.findMany({
-    where: { programmeCode: programme, ...APPROVED },
+    where: { programmeCode: programme, ...storyApproval(reviewer) },
     orderBy: { id: "desc" },
     select: {
       id: true,
@@ -263,9 +268,14 @@ export interface PlayableStory {
 }
 
 /** A story ready to play: no answers attached to blanks. Null if not open to them. */
-export async function playableStory(id: bigint, programme: string, access: LevelAccess): Promise<PlayableStory | null> {
+export async function playableStory(
+  id: bigint,
+  programme: string,
+  access: LevelAccess,
+  reviewer = false
+): Promise<PlayableStory | null> {
   const s = await prisma.gsStoryCloze.findFirst({
-    where: { id, programmeCode: programme, ...APPROVED },
+    where: { id, programmeCode: programme, ...storyApproval(reviewer) },
     select: {
       id: true,
       title: true,
@@ -311,10 +321,11 @@ export async function checkStory(
   access: LevelAccess,
   studentId: number,
   attemptId: bigint | null,
-  placed: Record<string, unknown>
+  placed: Record<string, unknown>,
+  reviewer = false
 ): Promise<CheckResult> {
   const s = await prisma.gsStoryCloze.findFirst({
-    where: { id, programmeCode: programme, ...APPROVED },
+    where: { id, programmeCode: programme, ...storyApproval(reviewer) },
     select: {
       stage: true,
       blanks: { orderBy: { blankNo: "asc" }, select: { blankNo: true, answer: true, explanation: true } },

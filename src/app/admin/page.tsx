@@ -38,6 +38,13 @@ const TOOLS = [
     tone: "bg-starter",
   },
   {
+    href: "/admin/question-mix",
+    title: "Question mix",
+    blurb: "How many Easy, Medium and Hard questions each Practice, Mixed practice and Word Duel round draws",
+    letter: "Q",
+    tone: "bg-navigator",
+  },
+  {
     href: "/admin/mock-tests",
     title: "Mock tests",
     blurb:

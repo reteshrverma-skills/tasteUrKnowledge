@@ -194,6 +194,8 @@ type KeyEntry = {
   active: boolean;
   /** Teachers: any number of sessions, so the key is not checked. */
   multi: boolean;
+  /** A Reviewer student (migration 079). Read here so it costs no extra lookup. */
+  reviewer: boolean;
   at: number;
 };
 const KEY_TTL_MS = 30_000;
@@ -210,6 +212,7 @@ async function currentKey(userId: number): Promise<KeyEntry> {
       activeSessionKey: true,
       isActive: true,
       allowMultipleSessions: true,
+      isReviewer: true,
       school: { select: { isActive: true } },
     },
   });
@@ -218,6 +221,7 @@ async function currentKey(userId: number): Promise<KeyEntry> {
     // Switching a school off signs out its staff and pupils too.
     active: Boolean(row?.isActive) && row?.school?.isActive !== false,
     multi: Boolean(row?.allowMultipleSessions),
+    reviewer: Boolean(row?.isReviewer),
     at: Date.now(),
   };
   keyCache.set(userId, entry);
@@ -240,6 +244,22 @@ export async function isCurrentSession(session: Session): Promise<boolean> {
 }
 
 /**
+ * A Reviewer: a student login that tests content before it is approved. It
+ * sees every stage and unapproved English, Non-Verbal and Story Cloze content.
+ * Read from the same short-lived cache as the session check, so switching it
+ * on or off takes effect within half a minute, with no new login.
+ */
+export async function isReviewer(session: Session | null): Promise<boolean> {
+  if (!session || session.userType !== "STUDENT") return false;
+  return (await currentKey(session.userId)).reviewer;
+}
+
+/** Drops the cached account row, e.g. after an admin changes the Reviewer switch. */
+export function forgetAccountCache(userId: number): void {
+  keyCache.delete(userId);
+}
+
+/**
  * Starts the account's only session: a fresh key replaces any earlier one,
  * which ends the session on any other device. Returns the key for the token.
  */
@@ -249,7 +269,8 @@ export async function startSingleSession(userId: number): Promise<string> {
     where: { id: userId },
     data: { activeSessionKey: key },
   });
-  keyCache.set(userId, { key, active: true, multi: false, at: Date.now() });
+  // The next check reads the row afresh, Reviewer switch included.
+  keyCache.delete(userId);
   return key;
 }
 

@@ -25,12 +25,13 @@ export default async function AdminNvrPage({
   const { level: requestedLevel } = await searchParams;
 
   // Every level with questions behind it - the admin is not gated by level.
-  const levels = await availableNvrLevels(programme);
+  // Admins browse every question, approved or not.
+  const levels = await availableNvrLevels(programme, true);
   const activeLevel =
     levels.find((l) => l.toLowerCase() === requestedLevel?.toLowerCase()) ??
     levels[0];
 
-  const topics = activeLevel ? await nvrTopicsForLevel(programme, activeLevel) : [];
+  const topics = activeLevel ? await nvrTopicsForLevel(programme, activeLevel, true) : [];
 
   return (
     <>

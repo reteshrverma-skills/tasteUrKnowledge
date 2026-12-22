@@ -1,10 +1,10 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
-import { getSessionOrThrow } from "@/lib/auth";
+import { getSessionOrThrow, isReviewer } from "@/lib/auth";
 import {
   allowedLevels,
   canAccessLevel,
-  NVR_APPROVED,
+  nvrApproval,
   nvrQuestionPublicSelect,
   randomNvrQuestionIds,
   randomNvrQuestionIdsForTopic,
@@ -46,16 +46,18 @@ export async function GET(request: NextRequest) {
       );
     }
 
+    // A Reviewer also gets questions still waiting for approval.
+    const reviewer = await isReviewer(session);
     const ids = subTopic
-      ? await randomNvrQuestionIds(session.programme, subTopic, level, topic || null)
-      : await randomNvrQuestionIdsForTopic(session.programme, topic, level);
+      ? await randomNvrQuestionIds(session.programme, subTopic, level, topic || null, reviewer)
+      : await randomNvrQuestionIdsForTopic(session.programme, topic, level, reviewer);
 
     if (ids.length === 0) {
       return NextResponse.json({ questions: [] }, { status: 200 });
     }
 
     const rows = await prisma.gsNvrQuestion.findMany({
-      where: { id: { in: ids }, programmeCode: session.programme, ...NVR_APPROVED },
+      where: { id: { in: ids }, programmeCode: session.programme, ...nvrApproval(reviewer) },
       select: nvrQuestionPublicSelect,
     });
 

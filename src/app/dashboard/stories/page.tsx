@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { getSession } from "@/lib/auth";
+import { getSession, isReviewer } from "@/lib/auth";
 import { programmeOf } from "@/lib/programme";
 import {
   DIFFICULTY_ORDER,
@@ -25,8 +25,8 @@ export default async function StoriesPage({ searchParams }: { searchParams: Prom
   if (!session) redirect("/login");
   const { level: requested } = await searchParams;
 
-  const access = await allowedLevels(session);
-  const stories = await studentStories(programmeOf(session), access, session.userId);
+  const [access, reviewer] = await Promise.all([allowedLevels(session), isReviewer(session)]);
+  const stories = await studentStories(programmeOf(session), access, session.userId, reviewer);
   // Every stage the student has open, so the row matches Comprehension even
   // where a stage has no stories yet.
   const levels = DIFFICULTY_ORDER.filter((l) => canAccessLevel(access, l));

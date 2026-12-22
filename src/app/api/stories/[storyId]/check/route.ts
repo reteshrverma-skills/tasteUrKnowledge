@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getSession } from "@/lib/auth";
+import { getSession, isReviewer } from "@/lib/auth";
 import { programmeOf } from "@/lib/programme";
 import { allowedLevels } from "@/lib/student";
 import { StoryError, checkStory } from "@/lib/story-cloze";
@@ -26,7 +26,8 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
       await allowedLevels(session),
       session.userId,
       attemptId,
-      placed
+      placed,
+      await isReviewer(session)
     );
     return NextResponse.json(result);
   } catch (error) {

@@ -5,8 +5,6 @@ import { getSession } from "@/lib/auth";
 import { programmeOf } from "@/lib/programme";
 import { scoreStyle, type TestScore } from "@/lib/student";
 import {
-  QUESTIONS_PER_VR_ROUND,
-  QUESTIONS_PER_VR_TOPIC_TEST,
   VR_SUBJECT_FULL,
   allowedLevels,
   availableVrLevels,
@@ -17,6 +15,7 @@ import {
   vrTopicKey,
   vrTopicsForLevel,
 } from "@/lib/vr";
+import { mixTotal, questionMixes } from "@/lib/question-mix";
 import { WithProfileCard } from "../../ProfileColumn";
 import { SubjectHeader } from "../../StudentHome";
 
@@ -46,6 +45,8 @@ export default async function VerbalPage({
     : Promise.resolve(new Map<string, TestScore[]>());
 
   // Only levels that have questions AND that this student is allowed to open.
+  // Round sizes come from the admin's Easy / Medium / Hard mix.
+  const mixes = await questionMixes();
   const [access, bankLevels] = await Promise.all([
     allowedLevels(session),
     availableVrLevels(programme),
@@ -70,7 +71,7 @@ export default async function VerbalPage({
         <WithProfileCard subject={"Verbal"}>
         <SubjectHeader title={VR_SUBJECT_FULL} level={activeLevel}>
             Pick a difficulty, open a topic, choose a subtopic — you get up to{" "}
-            {QUESTIONS_PER_VR_ROUND} random questions.
+            {mixTotal(mixes.practice)} random questions.
           </SubjectHeader>
 
         {levels.length === 0 ? (
@@ -175,7 +176,7 @@ export default async function VerbalPage({
                           )}&level=${encodeURIComponent(activeLevel)}`}
                           className="btn-primary px-3 py-1.5 text-xs whitespace-nowrap"
                         >
-                          Mixed practice · {QUESTIONS_PER_VR_TOPIC_TEST} Q
+                          Mixed practice · {mixTotal(mixes.mixed)} Q
                         </Link>
                       </span>
                     </summary>

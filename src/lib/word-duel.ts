@@ -1,6 +1,7 @@
 import { randomInt } from "node:crypto";
 import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
+import { drawByMix, mixTotal, questionMix } from "@/lib/question-mix";
 import { vrQuestText } from "@/lib/vr-wording";
 import { normaliseOption } from "@/lib/tracker";
 import { entitlementColumnFor, sortDifficulties } from "@/lib/student";
@@ -20,7 +21,6 @@ import { entitlementColumnFor, sortDifficulties } from "@/lib/student";
  * expired and counts for nobody.
  */
 
-export const DUEL_QUESTIONS = 10;
 export const QUESTION_SECONDS = 15;
 const QUESTION_MS = QUESTION_SECONDS * 1000;
 /** Allowance for the network on top of the visible timer. */
@@ -65,25 +65,22 @@ function poolWhere(programme: string, stage?: string): Prisma.GsVrQuestionWhereI
   };
 }
 
-/** Stages with enough approved questions for a duel, in ladder order. */
-export async function duelStages(programme: string): Promise<string[]> {
-  const rows = await prisma.gsVrQuestion.groupBy({
-    by: ["stage"],
-    where: poolWhere(programme),
-    _count: { _all: true },
-  });
-  return sortDifficulties(
-    rows.flatMap((r) => (r.stage && r._count._all >= DUEL_QUESTIONS ? [r.stage] : []))
-  );
+/** How many questions a new duel has: the Word Duel mix added up. */
+export async function duelSize(): Promise<number> {
+  return mixTotal(await questionMix("duel"));
 }
 
-function shuffled<T>(items: T[]): T[] {
-  const out = [...items];
-  for (let i = out.length - 1; i > 0; i--) {
-    const j = randomInt(i + 1);
-    [out[i], out[j]] = [out[j], out[i]];
-  }
-  return out;
+/** Stages with enough approved questions for a duel, in ladder order. */
+export async function duelStages(programme: string): Promise<string[]> {
+  const [rows, size] = await Promise.all([
+    prisma.gsVrQuestion.groupBy({
+      by: ["stage"],
+      where: poolWhere(programme),
+      _count: { _all: true },
+    }),
+    duelSize(),
+  ]);
+  return sortDifficulties(rows.flatMap((r) => (r.stage && r._count._all >= size ? [r.stage] : [])));
 }
 
 /**
@@ -92,7 +89,7 @@ function shuffled<T>(items: T[]): T[] {
  */
 async function pickQuestions(programme: string, stage: string, studentId: bigint): Promise<bigint[] | null> {
   const [pool, recent] = await Promise.all([
-    prisma.gsVrQuestion.findMany({ where: poolWhere(programme, stage), select: { id: true } }),
+    prisma.gsVrQuestion.findMany({ where: poolWhere(programme, stage), select: { id: true, difficultyLevel: true } }),
     prisma.gsVrDuelPlayer.findMany({
       where: { studentId },
       orderBy: { joinedAt: "desc" },
@@ -100,11 +97,14 @@ async function pickQuestions(programme: string, stage: string, studentId: bigint
       select: { duel: { select: { questionIds: true } } },
     }),
   ]);
-  if (pool.length < DUEL_QUESTIONS) return null;
+  // How many, and how hard: the admin's Word Duel mix (question-mix.ts).
+  const mix = await questionMix("duel");
+  const size = mixTotal(mix);
+  if (pool.length < size) return null;
   const seen = new Set(recent.flatMap((r) => r.duel.questionIds.map(String)));
   const fresh = pool.filter((q) => !seen.has(String(q.id)));
-  const from = fresh.length >= DUEL_QUESTIONS ? fresh : pool;
-  return shuffled(from.map((q) => q.id)).slice(0, DUEL_QUESTIONS);
+  const from = fresh.length >= size ? fresh : pool;
+  return drawByMix(from, mix).map((q) => q.id);
 }
 
 /** No 0/O or 1/I, so a code read aloud is not misheard. */
@@ -426,12 +426,16 @@ async function closeTurn(playerId: bigint, now: Date) {
     where: { playerId, answeredAt: null },
     data: { answeredAt: now, timeMs: QUESTION_MS },
   });
-  const answered = await prisma.gsVrDuelAnswer.count({ where: { playerId } });
+  const [answered, player] = await Promise.all([
+    prisma.gsVrDuelAnswer.count({ where: { playerId } }),
+    prisma.gsVrDuelPlayer.findUnique({ where: { id: playerId }, select: { duel: { select: { questionIds: true } } } }),
+  ]);
+  const total = player?.duel.questionIds.length ?? answered;
   await prisma.gsVrDuelPlayer.updateMany({
     where: { id: playerId, finishedAt: null },
     data: {
       finishedAt: now,
-      totalMs: { increment: (open.count + Math.max(0, DUEL_QUESTIONS - answered)) * QUESTION_MS },
+      totalMs: { increment: (open.count + Math.max(0, total - answered)) * QUESTION_MS },
     },
   });
 }
@@ -488,13 +492,13 @@ export async function nextQuestion(duelId: bigint, studentId: number): Promise<N
     if (open) {
       const elapsed = now - open.servedAt.getTime();
       if (elapsed < QUESTION_MS + GRACE_MS) {
-        return { state: "question", question: await present(seat.id, open.questionOrder, open.questionId, QUESTION_MS - elapsed) };
+        return { state: "question", question: await present(seat.id, open.questionOrder, open.questionId, QUESTION_MS - elapsed, seat.duel.questionIds.length) };
       }
       await timeOut(seat.id, open.id);
       continue;
     }
     const order = answers.length + 1;
-    if (order > DUEL_QUESTIONS || order > seat.duel.questionIds.length) {
+    if (order > seat.duel.questionIds.length) {
       await closeTurn(seat.id, new Date());
       await settle(duelId);
       return { state: "finished" };
@@ -507,7 +511,7 @@ export async function nextQuestion(duelId: bigint, studentId: number): Promise<N
       if (isUniqueClash(error)) continue;
       throw error;
     }
-    return { state: "question", question: await present(seat.id, order, questionId, QUESTION_MS) };
+    return { state: "question", question: await present(seat.id, order, questionId, QUESTION_MS, seat.duel.questionIds.length) };
   }
   throw new DuelError("Please try again");
 }
@@ -520,7 +524,13 @@ async function timeOut(playerId: bigint, answerId: bigint) {
   if (count) await prisma.gsVrDuelPlayer.update({ where: { id: playerId }, data: { totalMs: { increment: QUESTION_MS } } });
 }
 
-async function present(playerId: bigint, order: number, questionId: bigint, msLeft: number): Promise<DuelQuestion> {
+async function present(
+  playerId: bigint,
+  order: number,
+  questionId: bigint,
+  msLeft: number,
+  total: number
+): Promise<DuelQuestion> {
   const [q, player] = await Promise.all([
     prisma.gsVrQuestion.findUnique({
       where: { id: questionId },
@@ -531,7 +541,7 @@ async function present(playerId: bigint, order: number, questionId: bigint, msLe
   const texts = [q?.optionA, q?.optionB, q?.optionC, q?.optionD, q?.optionE];
   return {
     order,
-    total: DUEL_QUESTIONS,
+    total,
     quest: vrQuestText(q?.quest, q?.subTopic) ?? "This question is no longer available.",
     options: OPTION_LETTERS.flatMap((label, i) => (texts[i]?.trim() ? [{ label, text: texts[i]!.trim() }] : [])),
     msLeft: Math.max(0, Math.round(msLeft)),
@@ -584,7 +594,7 @@ export async function answerQuestion(
     data: { score: { increment: points }, correct: { increment: isCorrect ? 1 : 0 }, totalMs: { increment: timeMs } },
     select: { score: true },
   });
-  if (order >= DUEL_QUESTIONS) {
+  if (order >= seat.duel.questionIds.length) {
     await closeTurn(seat.id, now);
     await settle(duelId);
   }
@@ -709,6 +719,7 @@ export async function duelView(duelId: bigint, studentId: number) {
       stage: true,
       status: true,
       expiresAt: true,
+      questionIds: true,
       players: {
         orderBy: { seat: "asc" },
         select: {
@@ -780,6 +791,8 @@ export async function duelView(duelId: bigint, studentId: number) {
     stage: duel.stage,
     status: duel.status as "open" | "done" | "expired",
     expiresAt: duel.expiresAt,
+    /** This duel's length - fixed when it was made, whatever the mix is now. */
+    total: duel.questionIds.length,
     outcome,
     me: { finished: Boolean(me.finishedAt), score: me.score, correct: me.correct, totalMs: me.totalMs },
     opponent: them

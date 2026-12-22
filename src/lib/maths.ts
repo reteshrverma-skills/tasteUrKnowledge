@@ -1,15 +1,10 @@
 import { prisma } from "@/lib/prisma";
+import { drawByMix, questionMix } from "@/lib/question-mix";
 import { cachedUntilFlush } from "@/lib/bank-cache";
 import { sortDifficulties, type TestScore } from "@/lib/student";
 export { allowedLevels, canAccessLevel } from "@/lib/student";
 
 export const MATHS_SUBJECT_NAME = "Maths";
-
-/** How many questions a subtopic round serves, when enough exist. */
-export const QUESTIONS_PER_ROUND = 9;
-
-/** A whole-topic test is longer: it draws across every subtopic in the topic. */
-export const QUESTIONS_PER_TOPIC_TEST = 12;
 
 /**
  * Colour per rung.
@@ -124,12 +119,8 @@ export const availableMathsLevels = cachedUntilFlush(
 );
 
 /**
- * Up to `QUESTIONS_PER_ROUND` questions drawn at random from one
- * subtopic/difficulty cell.
- *
- * Postgres has no `ORDER BY random()` through the Prisma query API, so the
- * matching ids are fetched and shuffled here. The cells are small (tens of
- * rows), so this stays cheap.
+ * A practice round from one subtopic/difficulty cell, picked by the admin's
+ * Easy / Medium / Hard mix (question-mix.ts), in random order.
  */
 export async function randomQuestionIds(
   programme: string,
@@ -137,55 +128,41 @@ export async function randomQuestionIds(
   level: string,
   // Subtopic names repeat across topics, so the topic keeps the draw inside
   // the frame the student opened.
-  topic: string | null = null,
-  take: number = QUESTIONS_PER_ROUND
+  topic: string | null = null
 ): Promise<number[]> {
-  const rows = await prisma.gsMathsQuestion.findMany({
-    where: {
-      programmeCode: programme,
-      subTopic: { equals: subTopic, mode: "insensitive" },
-      stage: { equals: level, mode: "insensitive" },
-      ...(topic ? { topic: { equals: topic, mode: "insensitive" } } : {}),
-    },
-    select: { id: true },
-  });
-
-  const ids = rows.map((row) => Number(row.id));
-
-  // Fisher-Yates: every ordering equally likely, unlike sort(() => 0.5 - rnd).
-  for (let i = ids.length - 1; i > 0; i--) {
-    const j = Math.floor(Math.random() * (i + 1));
-    [ids[i], ids[j]] = [ids[j], ids[i]];
-  }
-
-  return ids.slice(0, take);
+  const [rows, mix] = await Promise.all([
+    prisma.gsMathsQuestion.findMany({
+      where: {
+        programmeCode: programme,
+        subTopic: { equals: subTopic, mode: "insensitive" },
+        stage: { equals: level, mode: "insensitive" },
+        ...(topic ? { topic: { equals: topic, mode: "insensitive" } } : {}),
+      },
+      select: { id: true, difficultyLevel: true },
+    }),
+    questionMix("practice"),
+  ]);
+  return drawByMix(rows, mix).map((row) => Number(row.id));
 }
 
-/**
- * Up to `take` questions drawn at random from every subtopic in a topic.
- * Same shuffle as the subtopic draw, over a wider pool.
- */
+/** A Mixed practice round across every subtopic in a topic, by the "mixed" mix. */
 export async function randomQuestionIdsForTopic(
   programme: string,
   topic: string,
-  level: string,
-  take: number = QUESTIONS_PER_TOPIC_TEST
+  level: string
 ): Promise<number[]> {
-  const rows = await prisma.gsMathsQuestion.findMany({
-    where: {
-      programmeCode: programme,
-      topic: { equals: topic, mode: "insensitive" },
-      stage: { equals: level, mode: "insensitive" },
-    },
-    select: { id: true },
-  });
-
-  const ids = rows.map((row) => Number(row.id));
-  for (let i = ids.length - 1; i > 0; i--) {
-    const j = Math.floor(Math.random() * (i + 1));
-    [ids[i], ids[j]] = [ids[j], ids[i]];
-  }
-  return ids.slice(0, take);
+  const [rows, mix] = await Promise.all([
+    prisma.gsMathsQuestion.findMany({
+      where: {
+        programmeCode: programme,
+        topic: { equals: topic, mode: "insensitive" },
+        stage: { equals: level, mode: "insensitive" },
+      },
+      select: { id: true, difficultyLevel: true },
+    }),
+    questionMix("mixed"),
+  ]);
+  return drawByMix(rows, mix).map((row) => Number(row.id));
 }
 
 /**

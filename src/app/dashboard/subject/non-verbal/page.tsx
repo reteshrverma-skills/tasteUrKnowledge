@@ -1,14 +1,12 @@
 import Link from "next/link";
 import { levelButtonStyle } from "@/lib/level-style";
 import { LevelLabel } from "../LevelIcon";
-import { getSession } from "@/lib/auth";
+import { getSession, isReviewer } from "@/lib/auth";
 import { programmeOf } from "@/lib/programme";
 import { scoreStyle } from "@/lib/level-style";
 import type { TestScore } from "@/lib/student";
 import {
   NVR_SUBJECT_FULL,
-  QUESTIONS_PER_NVR_ROUND,
-  QUESTIONS_PER_NVR_TOPIC_TEST,
   allowedLevels,
   availableNvrLevels,
   canAccessLevel,
@@ -18,6 +16,7 @@ import {
   nvrTopicsForLevel,
   recentNvrAttempts,
 } from "@/lib/nvr";
+import { mixTotal, questionMixes } from "@/lib/question-mix";
 import { WithProfileCard } from "../../ProfileColumn";
 import { SubjectHeader } from "../../StudentHome";
 
@@ -47,9 +46,13 @@ export default async function NonVerbalPage({
     : Promise.resolve(new Map<string, TestScore[]>());
 
   // Only levels that have questions AND that this student may open.
+  // Round sizes come from the admin's Easy / Medium / Hard mix.
+  const mixes = await questionMixes();
+  // A Reviewer also sees questions still waiting for approval.
+  const reviewer = await isReviewer(session);
   const [access, bankLevels] = await Promise.all([
     allowedLevels(session),
-    availableNvrLevels(programme),
+    availableNvrLevels(programme, reviewer),
   ]);
   const levels = bankLevels.filter((level) => canAccessLevel(access, level));
 
@@ -60,7 +63,7 @@ export default async function NonVerbalPage({
     levels[0];
 
   const [topics, attempts] = await Promise.all([
-    activeLevel ? nvrTopicsForLevel(programme, activeLevel) : [],
+    activeLevel ? nvrTopicsForLevel(programme, activeLevel, reviewer) : [],
     attemptsPromise,
   ]);
 
@@ -71,7 +74,7 @@ export default async function NonVerbalPage({
         <WithProfileCard subject={"Non-Verbal"}>
         <SubjectHeader title={NVR_SUBJECT_FULL} level={activeLevel}>
             Pick a difficulty, open a topic, choose a subtopic — you get up to{" "}
-            {QUESTIONS_PER_NVR_ROUND} random questions.
+            {mixTotal(mixes.practice)} random questions.
           </SubjectHeader>
 
         {levels.length === 0 ? (
@@ -172,7 +175,7 @@ export default async function NonVerbalPage({
                             )}&level=${encodeURIComponent(activeLevel)}`}
                             className="btn-primary px-3 py-1.5 text-xs whitespace-nowrap"
                           >
-                            Mixed practice · {QUESTIONS_PER_NVR_TOPIC_TEST} Q
+                            Mixed practice · {mixTotal(mixes.mixed)} Q
                           </Link>
                         </span>
                       </summary>
