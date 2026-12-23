@@ -1312,8 +1312,8 @@ model GsStoryClozeAttempt {
   retried     Boolean                    @default(false)
   blanks      GsStoryClozeAttemptBlank[]
 
-  @@index([studentId, storyId], map: "gsStoryClozeAttempt_studentId_storyId_idx")
-  @@map("gsStoryClozeAttempt")
+  @@index([studentId, storyId], map: "gsTestTrackerClozeMain_studentId_storyId_idx")
+  @@map("gsTestTrackerClozeMain")
 }
 
 model GsStoryClozeAttemptBlank {
@@ -1326,8 +1326,8 @@ model GsStoryClozeAttemptBlank {
   rightFirst Boolean             @default(false)
   rightFinal Boolean             @default(false)
 
-  @@unique([attemptId, blankNo], map: "gsStoryClozeAttemptBlank_attemptId_blankNo_key")
-  @@map("gsStoryClozeAttemptBlank")
+  @@unique([attemptId, blankNo], map: "gsTestTrackerCloze_attemptId_blankNo_key")
+  @@map("gsTestTrackerCloze")
 }
 
 /// How many Easy / Medium / Hard questions each kind of series draws

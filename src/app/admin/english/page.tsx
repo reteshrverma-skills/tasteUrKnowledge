@@ -306,74 +306,50 @@ function PassageCard({
     }
   };
 
-  return (
-    <div className="border-b last:border-b-0">
-      <div className="p-4 flex justify-between items-start gap-4 hover:bg-gray-50">
-        <button
-          type="button"
-          onClick={() => setExpanded((open) => !open)}
-          className="flex-1 text-left"
-        >
-          <p className="font-bold text-ink">
-            {expanded ? "▾" : "▸"} {passage.label}{" "}
-            <span
-              className={`ml-1 align-middle text-xs font-semibold px-2 py-0.5 rounded-full ${
-                passage.approvedByAdmin
-                  ? "bg-green-100 text-green-800"
-                  : "bg-amber-100 text-amber-800"
-              }`}
-            >
-              {passage.approvedByAdmin ? "Approved" : "Awaiting approval"}
-            </span>
-          </p>
-          <p className="text-sm text-ink-soft mt-1">
-            {passage.yearName ?? "No year"} ·{" "}
-            {passage.stage ?? "No level"} ·{" "}
-            {passage.questions.length} question
-            {passage.questions.length === 1 ? "" : "s"} ·{" "}
-            {countWords(passage.compStory ?? "")} words
-            {!passage.compStory && (
-              <span className="text-red-600 font-medium"> · story missing</span>
-            )}
-          </p>
-        </button>
+  const approved = Boolean(passage.approvedByAdmin);
 
-        <div className="flex gap-2 flex-shrink-0">
+  return (
+    <li className="py-3">
+      {/* Laid out like a Story Cloze row: title and details, Preview, status. */}
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <span className="min-w-0">
           <button
             type="button"
-            onClick={() => setApproved(!passage.approvedByAdmin)}
-            disabled={busy}
-            className={`px-3 py-2 rounded disabled:opacity-50 text-sm text-white ${
-              passage.approvedByAdmin
-                ? "bg-gray-500 hover:bg-gray-600"
-                : "bg-green-600 hover:bg-green-700"
+            onClick={() => setExpanded((open) => !open)}
+            className="font-medium text-ink hover:text-brand text-left"
+          >
+            {passage.label}
+          </button>
+          <span className="ml-2 text-xs text-ink-faint">
+            ID {passage.id} · {passage.yearName ?? "No year"} · {passage.stage ?? "No level"} ·{" "}
+            {passage.questions.length} question{passage.questions.length === 1 ? "" : "s"} ·{" "}
+            {countWords(passage.compStory ?? "")} words
+            {!passage.compStory && <span className="text-poor font-medium"> · story missing</span>}
+          </span>
+        </span>
+        <span className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={() => setExpanded((open) => !open)}
+            className="btn-quiet px-3 py-1 text-xs"
+            aria-expanded={expanded}
+          >
+            {expanded ? "Hide preview" : "Preview"}
+          </button>
+          <span
+            className={`rounded-full px-2.5 py-0.5 text-xs font-medium ${
+              approved ? "bg-good-tint text-good" : "bg-fair-tint text-fair"
             }`}
           >
-            {passage.approvedByAdmin ? "Unapprove" : "Approve"}
-          </button>
-          <button
-            type="button"
-            onClick={startEditing}
-            disabled={busy}
-            className="bg-indigo-500 text-white px-3 py-2 rounded hover:bg-indigo-600 disabled:opacity-50 text-sm"
-          >
-            Edit story
-          </button>
-          <button
-            type="button"
-            onClick={deletePassage}
-            disabled={busy}
-            className="bg-red-500 text-white px-3 py-2 rounded hover:bg-red-600 disabled:opacity-50 text-sm"
-          >
-            Delete
-          </button>
-        </div>
+            {approved ? "Approved" : "Draft"}
+          </span>
+        </span>
       </div>
 
       {expanded && (
-        <div className="px-4 pb-6 space-y-4 bg-gray-50">
+        <div className="mt-3 rounded-xl border border-line bg-ground/50 p-4 space-y-4">
           {editing ? (
-            <div className="space-y-3 pt-4">
+            <div className="space-y-3">
               <input
                 type="text"
                 value={editTitle}
@@ -391,36 +367,35 @@ function PassageCard({
                   type="button"
                   onClick={saveEdits}
                   disabled={busy}
-                  className="bg-brand text-white px-4 py-2 rounded-lg hover:bg-brand-hover disabled:opacity-50"
+                  className="btn-primary px-4 py-2 text-sm"
                 >
                   {busy ? "Saving..." : "Save changes"}
                 </button>
                 <button
                   type="button"
                   onClick={() => setEditing(false)}
-                  className="bg-gray-200 text-ink-soft px-4 py-2 rounded-lg hover:bg-gray-300"
+                  className="btn-quiet px-4 py-2 text-sm"
                 >
                   Cancel
                 </button>
               </div>
             </div>
           ) : (
-            <div className="pt-4 bg-white rounded-lg p-4 border border-gray-200">
-              <h4 className="font-bold text-ink mb-2">📖 Story</h4>
-              <p className="text-ink-soft whitespace-pre-line leading-relaxed">
+            <div>
+              <p className="text-sm leading-7 text-ink whitespace-pre-line">
                 {passage.compStory || "No story added yet."}
               </p>
             </div>
           )}
 
-          <div className="bg-white rounded-lg border border-gray-200 divide-y">
+          <div className="rounded-lg border border-line bg-surface divide-y divide-line">
             {passage.questions.length === 0 ? (
-              <p className="p-4 text-ink-soft">No questions yet.</p>
+              <p className="p-4 text-sm text-ink-soft">No questions yet.</p>
             ) : (
               passage.questions.map((question, index) => (
-                <div key={question.id} className="p-4 flex justify-between gap-4">
+                <div key={question.id} className="p-3 flex justify-between gap-4">
                   <div className="flex-1">
-                    <p className="font-semibold text-ink">
+                    <p className="text-sm font-semibold text-ink">
                       Q{index + 1}. {question.quest}
                     </p>
                     <div className="text-sm text-ink-soft mt-1 grid grid-cols-1 md:grid-cols-2 gap-x-6">
@@ -430,7 +405,7 @@ function PassageCard({
                       <p>D: {question.optionD}</p>
                       {question.optionE && <p>E: {question.optionE}</p>}
                     </div>
-                    <p className="text-sm font-semibold text-indigo-600 mt-1">
+                    <p className="text-sm font-semibold text-good mt-1">
                       Correct: {question.ansChoice}
                     </p>
                   </div>
@@ -438,7 +413,7 @@ function PassageCard({
                     type="button"
                     onClick={() => deleteQuestion(question.id)}
                     disabled={busy}
-                    className="text-sm text-red-600 hover:text-red-700 font-medium flex-shrink-0 disabled:opacity-50"
+                    className="text-sm text-poor hover:underline font-medium flex-shrink-0 disabled:opacity-50"
                   >
                     Delete
                   </button>
@@ -475,14 +450,39 @@ function PassageCard({
             <button
               type="button"
               onClick={() => setDraft(emptyQuestion())}
-              className="text-brand hover:text-brand-hover font-medium"
+              className="text-sm text-brand hover:underline font-medium"
             >
               + Add a question to this passage
             </button>
           )}
+
+          {!editing && (
+            <div className="flex flex-wrap items-center gap-2 border-t border-line pt-3">
+              {approved ? (
+                <button type="button" onClick={() => setApproved(false)} disabled={busy} className="btn-quiet px-4 py-2 text-sm">
+                  Back to draft
+                </button>
+              ) : (
+                <button type="button" onClick={() => setApproved(true)} disabled={busy} className="btn-primary px-4 py-2 text-sm">
+                  Approve
+                </button>
+              )}
+              <button type="button" onClick={startEditing} disabled={busy} className="btn-quiet px-4 py-2 text-sm">
+                Edit
+              </button>
+              <button
+                type="button"
+                onClick={deletePassage}
+                disabled={busy}
+                className="rounded-lg border border-poor/40 px-4 py-2 text-sm font-medium text-poor hover:bg-poor-tint disabled:opacity-50"
+              >
+                Delete
+              </button>
+            </div>
+          )}
         </div>
       )}
-    </div>
+    </li>
   );
 }
 
@@ -599,18 +599,15 @@ export default function EnglishAdminPage() {
         </div>
 
         {/* Existing passages at the selected level, all years */}
-        <div className="bg-white rounded-lg shadow-lg overflow-hidden">
-          <div className="px-6 py-4 bg-brand text-white font-bold">
-            {level} passages · {status === "approved" ? "Approved" : "Draft"}
-          </div>
+        <div className="card p-5">
           {loadingPassages ? (
-            <div className="p-6 text-center">Loading...</div>
+            <p className="text-sm text-ink-soft">Loading...</p>
           ) : levelPassages.length === 0 ? (
-            <div className="p-6 text-center text-ink-soft">
+            <p className="text-sm text-ink-soft">
               No {status === "approved" ? "approved" : "draft"} {level} passages.
-            </div>
+            </p>
           ) : (
-            <div>
+            <ul className="divide-y divide-line">
               {levelPassages.map((passage) => (
                 <PassageCard
                   key={passage.id}
@@ -619,7 +616,7 @@ export default function EnglishAdminPage() {
                   onError={setError}
                 />
               ))}
-            </div>
+            </ul>
           )}
         </div>
       </div>

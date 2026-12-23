@@ -57,7 +57,7 @@ WITH activity AS (
          (a."startedAt" AT TIME ZONE 'Europe/London')::date,
          'English',
          LEAST(GREATEST(EXTRACT(EPOCH FROM a."submittedAt" - a."startedAt"), 0), 1800)
-  FROM "gsStoryClozeAttempt" a
+  FROM "gsTestTrackerClozeMain" a
   WHERE a."submittedAt" IS NOT NULL
 
   UNION ALL

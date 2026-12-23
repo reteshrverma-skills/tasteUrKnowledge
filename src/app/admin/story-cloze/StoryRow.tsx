@@ -152,8 +152,8 @@ export function StoryRow({ s }: { s: StoryRowData }) {
                 </button>
               </span>
             )}
-            <Link href={`/admin/story-cloze/${s.id}`} className="ml-auto text-sm font-medium text-brand hover:underline">
-              Edit →
+            <Link href={`/admin/story-cloze/${s.id}`} className="btn-quiet px-4 py-2 text-sm">
+              Edit
             </Link>
           </div>
           {error && <p className="text-sm text-poor" role="alert">{error}</p>}
