@@ -249,6 +249,7 @@ function QuestionCard({ q, subject }: { q: BankQuestion; subject: ReportSubject 
           status={q.status}
           rejectReason={q.rejectReason}
           difficulty={q.difficultyLevel}
+          stage={q.stage}
           gif={q.hasGif ? <AnswerGif small src={`/api/admin/${subject}/${q.id}/gif`} /> : null}
         />
       </div>

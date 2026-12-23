@@ -3,6 +3,7 @@
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import type { ReportSubject } from "@/lib/reported-questions";
+import { NVR_STAGES, difficultyStyle } from "@/lib/level-style";
 import { DIFFICULTY_LEVELS, MAX_REJECT_REASON, type DifficultyLevel, type ReviewStatus } from "@/lib/review-status";
 
 const LEVEL_TONE: Record<DifficultyLevel, string> = {
@@ -15,7 +16,8 @@ const LEVEL_TONE: Record<DifficultyLevel, string> = {
  * Approve, Reject (opens a box for the reason) and Undo for one bank question.
  * A rejected question can have its reason changed by rejecting it again.
  * Easy / Medium / Hard sets how hard it is, saved on click; pressing the
- * chosen one again clears it.
+ * chosen one again clears it. The stage buttons above it move the question
+ * to another stage, saved on click.
  */
 export function QuestionReviewActions({
   subject,
@@ -23,6 +25,7 @@ export function QuestionReviewActions({
   status,
   rejectReason,
   difficulty,
+  stage,
   gif,
 }: {
   subject: ReportSubject;
@@ -30,6 +33,8 @@ export function QuestionReviewActions({
   status: ReviewStatus;
   rejectReason: string | null;
   difficulty: DifficultyLevel | null;
+  /** The question's stage, e.g. "Challenger". */
+  stage: string | null;
   /** "See how it's solved", kept on the same row as the buttons. */
   gif?: React.ReactNode;
 }) {
@@ -42,7 +47,11 @@ export function QuestionReviewActions({
   const [reason, setReason] = useState(rejectReason ?? "");
   const busy = saving || refreshing;
 
-  const send = async (action: "approve" | "reject" | "undo" | "difficulty", level?: DifficultyLevel | null) => {
+  const send = async (
+    action: "approve" | "reject" | "undo" | "difficulty" | "stage",
+    level?: DifficultyLevel | null,
+    toStage?: string
+  ) => {
     if (action === "reject" && !reason.trim()) {
       setError("Write why it is rejected");
       return;
@@ -59,6 +68,7 @@ export function QuestionReviewActions({
           action,
           ...(action === "reject" ? { reason } : {}),
           ...(action === "difficulty" ? { level } : {}),
+          ...(action === "stage" ? { stage: toStage } : {}),
         }),
       });
       const data = await response.json().catch(() => ({}));
@@ -102,7 +112,28 @@ export function QuestionReviewActions({
           </button>
         )}
         {gif}
-        <div className="ml-auto flex flex-wrap items-center gap-2" role="group" aria-label="Difficulty">
+        <div className="ml-auto flex flex-col items-end gap-2">
+        <div className="flex flex-wrap justify-end items-center gap-2" role="group" aria-label="Stage">
+          {NVR_STAGES.map((s) => {
+            const chosen = stage?.toLowerCase() === s.toLowerCase();
+            return (
+              <button
+                key={s}
+                type="button"
+                aria-pressed={chosen}
+                onClick={() => !chosen && send("stage", undefined, s)}
+                disabled={busy}
+                title={chosen ? "Current stage" : `Move to ${s}`}
+                className={`rounded-full border px-3 py-1 text-xs font-semibold transition disabled:opacity-50 ${
+                  chosen ? "bg-brand text-white border-brand" : `${difficultyStyle(s)} hover:brightness-[0.97]`
+                }`}
+              >
+                {s}
+              </button>
+            );
+          })}
+        </div>
+        <div className="flex flex-wrap justify-end items-center gap-2" role="group" aria-label="Difficulty">
           {DIFFICULTY_LEVELS.map((level) => {
             const chosen = difficulty === level;
             return (
@@ -121,6 +152,7 @@ export function QuestionReviewActions({
               </button>
             );
           })}
+        </div>
         </div>
       </div>
 

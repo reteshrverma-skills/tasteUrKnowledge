@@ -1,5 +1,6 @@
 import { prisma } from "@/lib/prisma";
 import { clearBankCache } from "@/lib/bank-cache";
+import { NVR_STAGES } from "@/lib/level-style";
 import { displayName } from "@/lib/english";
 import { sortDifficulties } from "@/lib/student";
 import { difficultyLevelFrom, type DifficultyLevel, type ReviewStatus } from "@/lib/review-status";
@@ -247,5 +248,35 @@ export async function setQuestionDifficulty(
       : subject === "vr"
       ? await prisma.gsVrQuestion.updateMany(args)
       : await prisma.gsNvrQuestion.updateMany(args);
+  return count;
+}
+
+/** A stage name as stored on a question ("Starter" … "Master"), or null. */
+export function questionStageFrom(value: unknown): (typeof NVR_STAGES)[number] | null {
+  return NVR_STAGES.find((s) => s === value) ?? null;
+}
+
+/**
+ * Moves one question in the admin's programme to another stage. Returns how
+ * many rows changed: 0 when it is not in the programme.
+ */
+export async function setQuestionStage(
+  subject: ReportSubject,
+  programme: string,
+  questionId: number,
+  stage: (typeof NVR_STAGES)[number]
+): Promise<number> {
+  const args = {
+    where: { id: BigInt(questionId), programmeCode: programme },
+    data: { stage },
+  };
+  const { count } =
+    subject === "maths"
+      ? await prisma.gsMathsQuestion.updateMany(args)
+      : subject === "vr"
+      ? await prisma.gsVrQuestion.updateMany(args)
+      : await prisma.gsNvrQuestion.updateMany(args);
+  // Levels and topic lists per stage are cached; rebuild them now, not at 03:00.
+  if (count) clearBankCache();
   return count;
 }

@@ -5,7 +5,9 @@ import { reportSubjectFrom } from "@/lib/reported-questions";
 import {
   MAX_REJECT_REASON,
   difficultyLevelFrom,
+  questionStageFrom,
   setQuestionDifficulty,
+  setQuestionStage,
   setQuestionReview,
   type ReviewAction,
 } from "@/lib/question-review";
@@ -13,7 +15,8 @@ import {
 /**
  * Admin-only: approves or rejects (with a reason) a bank question as this
  * admin, or undoes its review. Action "difficulty" with level "Easy" |
- * "Medium" | "Hard" | null sets how hard it is instead.
+ * "Medium" | "Hard" | null sets how hard it is instead, and action "stage"
+ * with stage "Starter" … "Master" moves it to another stage.
  * Only questions in the admin's own programme can be changed.
  */
 export async function PATCH(request: NextRequest) {
@@ -27,6 +30,7 @@ export async function PATCH(request: NextRequest) {
     action?: unknown;
     reason?: unknown;
     level?: unknown;
+    stage?: unknown;
   } | null;
 
   const subject = reportSubjectFrom(body?.subject);
@@ -37,9 +41,21 @@ export async function PATCH(request: NextRequest) {
     typeof questionId !== "number" ||
     !Number.isSafeInteger(questionId) ||
     questionId <= 0 ||
-    !["approve", "reject", "undo", "difficulty"].includes(String(body?.action))
+    !["approve", "reject", "undo", "difficulty", "stage"].includes(String(body?.action))
   ) {
     return NextResponse.json({ error: "Invalid request" }, { status: 400 });
+  }
+  if (body?.action === "stage") {
+    const stage = questionStageFrom(body.stage);
+    if (!stage) return NextResponse.json({ error: "Invalid stage" }, { status: 400 });
+    try {
+      const count = await setQuestionStage(subject, programmeOf(session), questionId, stage);
+      if (count === 0) return NextResponse.json({ error: "Nothing to change - refresh the page" }, { status: 404 });
+      return NextResponse.json({ count });
+    } catch (error) {
+      console.error("Error setting question stage:", error);
+      return NextResponse.json({ error: "Could not save that - please try again" }, { status: 500 });
+    }
   }
   if (body?.action === "difficulty") {
     const level = body.level === null ? null : difficultyLevelFrom(body.level);
