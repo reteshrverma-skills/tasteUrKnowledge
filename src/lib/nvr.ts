@@ -1,7 +1,7 @@
 import { prisma } from "@/lib/prisma";
 import { drawByMix, questionMix } from "@/lib/question-mix";
 import { cachedUntilFlush } from "@/lib/bank-cache";
-import { sortDifficulties } from "@/lib/student";
+import { sortDifficulties, RECENT_SCORES } from "@/lib/student";
 
 import type { TestScore } from "@/lib/student";
 export { allowedLevels, canAccessLevel } from "@/lib/student";
@@ -290,8 +290,8 @@ export async function recentNvrAttempts(
     if (!key) continue;
 
     const bucket = byKey.get(key) ?? [];
-    // Rounds arrive newest-first, so the first three seen are the ones wanted.
-    if (bucket.length >= 3) continue;
+    // Rounds arrive newest-first, so the first RECENT_SCORES seen are the ones wanted.
+    if (bucket.length >= RECENT_SCORES) continue;
 
     const correct = test.questions.filter((q) => q.isAnsRight).length;
     bucket.push({

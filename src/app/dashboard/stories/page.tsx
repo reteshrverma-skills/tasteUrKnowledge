@@ -18,7 +18,7 @@ import { SubjectHeader } from "../StudentHome";
 /**
  * Story Cloze (English), laid out like the comprehension list: the header,
  * ← English with the stage chips centred, then the stories at the chosen
- * stage, each with the student's last three scores.
+ * stage, each with the student's last five scores.
  */
 export default async function StoriesPage({ searchParams }: { searchParams: Promise<{ level?: string }> }) {
   const session = await getSession();

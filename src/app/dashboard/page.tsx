@@ -3,6 +3,8 @@ import { DEFAULT_PROGRAMME, programmeOf } from "@/lib/programme";
 import { SeniorHome } from "./SeniorHome";
 import { loadGrammarHome } from "./grammar-home";
 import { GrammarSubjectColumns } from "./GrammarPanels";
+import { resolveStudentId } from "@/lib/student";
+import { timeSpent } from "@/lib/time-spent";
 
 /**
  * Home. Grammar School students see their practice subjects; mock tests are
@@ -20,14 +22,18 @@ export default async function DashboardPage() {
     return <SeniorHome session={session} />;
   }
 
-  const { focusTopics, subjects } = await loadGrammarHome(session);
+  const studentId = await resolveStudentId(session);
+  const [{ focusTopics, subjects }, time] = await Promise.all([
+    loadGrammarHome(session),
+    studentId !== null ? timeSpent(studentId) : Promise.resolve(null),
+  ]);
 
   // Stacked full width under the layout's profile banner: the subjects side
   // by side, then each subject's focus topics underneath.
   return (
     <div className="min-h-screen bg-ground">
       <main className="max-w-[1200px] mx-auto px-4 sm:px-6 py-6 space-y-5">
-        <GrammarSubjectColumns subjects={subjects} focusTopics={focusTopics} />
+        <GrammarSubjectColumns subjects={subjects} focusTopics={focusTopics} timeSpent={time} />
       </main>
     </div>
   );

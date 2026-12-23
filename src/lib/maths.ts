@@ -1,7 +1,7 @@
 import { prisma } from "@/lib/prisma";
 import { drawByMix, questionMix } from "@/lib/question-mix";
 import { cachedUntilFlush } from "@/lib/bank-cache";
-import { sortDifficulties, type TestScore } from "@/lib/student";
+import { sortDifficulties, type TestScore, RECENT_SCORES } from "@/lib/student";
 export { allowedLevels, canAccessLevel } from "@/lib/student";
 
 export const MATHS_SUBJECT_NAME = "Maths";
@@ -224,8 +224,8 @@ export async function recentMathsAttempts(
     if (!key) continue;
 
     const bucket = byKey.get(key) ?? [];
-    // Rounds arrive newest-first, so the first three seen are the ones wanted.
-    if (bucket.length >= 3) continue;
+    // Rounds arrive newest-first, so the first RECENT_SCORES seen are the ones wanted.
+    if (bucket.length >= RECENT_SCORES) continue;
 
     const correct = test.questions.filter((q) => q.isAnsRight).length;
     bucket.push({

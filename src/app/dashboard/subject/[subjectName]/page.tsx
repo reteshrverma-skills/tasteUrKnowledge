@@ -31,7 +31,7 @@ import { SubjectHeader } from "../../StudentHome";
 
 /**
  * One subject's comprehensions, banded by difficulty. Each card carries the
- * student's last three scores at it.
+ * student's last five scores at it.
  *
  * Difficulty is the only gate: a comprehension is shown when the student has
  * been granted its level. School year no longer narrows the list.

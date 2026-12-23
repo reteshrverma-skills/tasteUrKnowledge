@@ -12,6 +12,9 @@ import { paymentsEnforced, subscriptionFor } from "@/lib/billing";
  * parent with one child - which is every parent today - sees exactly what they
  * saw before.
  */
+/** How many recent scores each topic, comprehension or story shows as chips. */
+export const RECENT_SCORES = 5;
+
 export async function resolveStudentId(
   session: Session | null
 ): Promise<number | null> {
@@ -246,8 +249,8 @@ export async function recentAttemptsByComp(
 
   for (const test of tests) {
     const bucket = byComp.get(Number(test.gsEngCompId)) ?? [];
-    // Already newest-first, so the first three seen are the ones we want.
-    if (bucket.length < 3) {
+    // Already newest-first, so the first RECENT_SCORES seen are the ones we want.
+    if (bucket.length < RECENT_SCORES) {
       const total = test.questions.length;
       const correct = test.questions.filter((q) => q.isAnsRight).length;
       bucket.push({

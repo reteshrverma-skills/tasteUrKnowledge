@@ -4,7 +4,6 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { WelcomeCard } from "@/app/dashboard/StudentHome";
 import { difficultyStyle } from "@/lib/level-style";
-import { LevelLabel } from "@/app/dashboard/subject/LevelIcon";
 
 interface Question {
   id: number;
@@ -492,8 +491,10 @@ export default function EnglishAdminPage() {
   const [loadingPassages, setLoadingPassages] = useState(true);
   const [error, setError] = useState("");
 
-  // The level whose passages are listed, picked from the chips at the top.
+  // The level whose passages are listed, picked from the chips at the top,
+  // and which of them: awaiting approval (Draft) or Approved.
   const [level, setLevel] = useState(LEVELS[0]);
+  const [status, setStatus] = useState<"draft" | "approved">("draft");
 
   useEffect(() => {
     let active = true;
@@ -522,9 +523,13 @@ export default function EnglishAdminPage() {
     }
   };
 
-  const levelPassages = passages.filter(
-    (p) => p.stage?.toLowerCase() === level.toLowerCase()
-  );
+  const isApproved = (p: Passage) => Boolean(p.approvedByAdmin);
+  const matchesStatus = (p: Passage) => (status === "approved" ? isApproved(p) : !isApproved(p));
+  const atLevel = (p: Passage, l: string) => p.stage?.toLowerCase() === l.toLowerCase();
+  // Counts like Story Cloze: each stage within the chosen status, each status within the chosen stage.
+  const stageCount = (l: string) => passages.filter((p) => atLevel(p, l) && matchesStatus(p)).length;
+  const statusCount = (approved: boolean) => passages.filter((p) => atLevel(p, level) && isApproved(p) === approved).length;
+  const levelPassages = passages.filter((p) => atLevel(p, level) && matchesStatus(p));
 
   return (
     <>
@@ -542,53 +547,67 @@ export default function EnglishAdminPage() {
           </div>
         )}
 
-        <div className="card p-5 flex flex-wrap items-center justify-between gap-4">
-          <div>
-            <p className="font-display font-semibold text-ink">Draft a new passage with Claude</p>
-            <p className="text-sm text-ink-soft">
-              Your prompt, a level, reference passages and copyright guidance. Drafts are saved unapproved.
-            </p>
-          </div>
-          <Link href="/admin/english/generate" className="btn-primary px-5 py-2.5 text-sm whitespace-nowrap">
-            Generate with Claude
-          </Link>
-        </div>
-
-        {/* Same difficulty selector as the student English page */}
-        <div>
-          <h2 className="eyebrow mb-2.5">Stage</h2>
-          <div className="flex flex-wrap gap-2">
-            {LEVELS.map((l) => {
-              const isActive = l === level;
-              return (
+        {/* Laid out like the Story Cloze list: stages with counts and Generate on
+            the first row, Draft / Approved with counts on the second. */}
+        <div className="card p-5 space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="flex flex-wrap gap-2">
+              {LEVELS.map((l) => (
                 <button
                   key={l}
                   type="button"
                   onClick={() => setLevel(l)}
-                  aria-pressed={isActive}
-                  className={`chip chip-lg border transition inline-flex items-center gap-1.5 ${
-                    isActive
+                  aria-pressed={l === level}
+                  className={`chip chip-lg border transition ${
+                    l === level
                       ? "bg-brand text-white border-brand shadow-sm"
                       : `${difficultyStyle(l)} hover:brightness-[0.97]`
                   }`}
                 >
-                  <LevelLabel level={l} />
+                  {l}
+                  {!loadingPassages && <span className="ml-1 tabular">({stageCount(l)})</span>}
                 </button>
-              );
-            })}
+              ))}
+            </div>
+            <Link
+              href="/admin/english/generate"
+              className="btn-primary px-4 py-2 text-sm whitespace-nowrap"
+              title="Draft a new passage with Claude; it is saved unapproved"
+            >
+              + Generate with Claude
+            </Link>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            {([
+              ["draft", "Draft", false],
+              ["approved", "Approved", true],
+            ] as const).map(([key, label, approved]) => (
+              <button
+                key={key}
+                type="button"
+                onClick={() => setStatus(key)}
+                aria-pressed={status === key}
+                className={`chip chip-lg border transition ${
+                  status === key ? "bg-brand text-white border-brand" : "bg-surface text-ink border-line-strong hover:border-brand"
+                }`}
+              >
+                {label}
+                {!loadingPassages && <span className="ml-1 tabular">({statusCount(approved)})</span>}
+              </button>
+            ))}
           </div>
         </div>
 
         {/* Existing passages at the selected level, all years */}
         <div className="bg-white rounded-lg shadow-lg overflow-hidden">
           <div className="px-6 py-4 bg-brand text-white font-bold">
-            {level} passages
+            {level} passages · {status === "approved" ? "Approved" : "Draft"}
           </div>
           {loadingPassages ? (
             <div className="p-6 text-center">Loading...</div>
           ) : levelPassages.length === 0 ? (
             <div className="p-6 text-center text-ink-soft">
-              No {level} passages yet.
+              No {status === "approved" ? "approved" : "draft"} {level} passages.
             </div>
           ) : (
             <div>

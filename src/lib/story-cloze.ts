@@ -1,6 +1,6 @@
 import { randomInt } from "node:crypto";
 import { prisma } from "@/lib/prisma";
-import { canAccessLevel, type LevelAccess } from "@/lib/student";
+import { RECENT_SCORES, canAccessLevel, type LevelAccess } from "@/lib/student";
 import {
   draftProblems,
   fromMarkup,
@@ -78,8 +78,7 @@ export async function adminStoryCounts(programme: string, stage: string | null, 
     if (!status || r.status === status) byStage[r.stage] = (byStage[r.stage] ?? 0) + r._count._all;
     if (!stage || r.stage === stage) byStatus[r.status] = (byStatus[r.status] ?? 0) + r._count._all;
   }
-  const allStages = Object.values(byStage).reduce((n, v) => n + v, 0);
-  return { byStage, byStatus, allStages };
+  return { byStage, byStatus };
 }
 
 /** One story for the editor, with its story in [[answer]] form. */
@@ -238,7 +237,7 @@ export async function studentStories(programme: string, access: LevelAccess, stu
       attempts: {
         where: { studentId: BigInt(studentId), submittedAt: { not: null } },
         orderBy: { submittedAt: "desc" },
-        take: 3,
+        take: RECENT_SCORES,
         select: { id: true, finalScore: true, total: true },
       },
     },

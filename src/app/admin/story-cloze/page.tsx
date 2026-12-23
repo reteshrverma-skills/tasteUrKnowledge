@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 import { getSession } from "@/lib/auth";
 import { programmeOf } from "@/lib/programme";
 import { WelcomeCard } from "@/app/dashboard/StudentHome";
+import { difficultyStyle } from "@/lib/level-style";
 import { STORY_STAGES, adminStories, adminStoryCounts, type StoryStatus } from "@/lib/story-cloze";
 import { StoryRow } from "./StoryRow";
 
@@ -29,7 +30,8 @@ export default async function AdminStoryClozePage({
   const session = await getSession();
   if (!session || session.userType !== "ADMIN") redirect("/login");
   const params = await searchParams;
-  const stage = STORY_STAGES.find((s) => s === params.stage) ?? null;
+  // No "All stages": one stage at a time, Starter first.
+  const stage = STORY_STAGES.find((s) => s === params.stage) ?? STORY_STAGES[0];
   // No "All" status: the list always shows one status, drafts first.
   const status = (["draft", "approved", "rejected"] as const).find((s) => s === params.status) ?? "draft";
   const [stories, counts] = await Promise.all([
@@ -37,6 +39,9 @@ export default async function AdminStoryClozePage({
     adminStoryCounts(programmeOf(session), stage, status),
   ]);
 
+  // Stage chips in each stage's colour, as on the Comprehension page.
+  const stageChip = (s: string, active: boolean) =>
+    `chip chip-lg border transition ${active ? "bg-brand text-white border-brand shadow-sm" : `${difficultyStyle(s)} hover:brightness-[0.97]`}`;
   const chip = (active: boolean) =>
     `chip chip-lg border transition ${active ? "bg-brand text-white border-brand" : "bg-surface text-ink border-line-strong hover:border-brand"}`;
 
@@ -52,9 +57,8 @@ export default async function AdminStoryClozePage({
       <div className="card p-5 space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex flex-wrap gap-2">
-            <Link href={href(null, status)} className={chip(!stage)}>All stages ({counts.allStages})</Link>
             {STORY_STAGES.map((s) => (
-              <Link key={s} href={href(s, status)} className={chip(s === stage)}>
+              <Link key={s} href={href(s, status)} className={stageChip(s, s === stage)}>
                 {s} ({counts.byStage[s] ?? 0})
               </Link>
             ))}

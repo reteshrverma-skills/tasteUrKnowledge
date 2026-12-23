@@ -3,6 +3,8 @@ import { focusPracticeHref } from "@/lib/focus";
 import { isVrSubject } from "@/lib/vr";
 import type { loadGrammarHome } from "./grammar-home";
 import { SidePanel, SubjectPost, SubjectsHeading } from "./StudentHome";
+import { TimeSpentPanel } from "./TimeSpentPanel";
+import type { TimeSpent } from "@/lib/time-spent";
 
 type GrammarHome = Awaited<ReturnType<typeof loadGrammarHome>>;
 
@@ -88,9 +90,12 @@ function focusMatches(focus: GrammarHome["focusTopics"][number], subjectName: st
 export function GrammarSubjectColumns({
   subjects,
   focusTopics,
+  timeSpent,
 }: {
   subjects: GrammarHome["subjects"];
   focusTopics: GrammarHome["focusTopics"];
+  /** Practice time per subject; absent for an account with no student. */
+  timeSpent?: TimeSpent | null;
 }) {
   const cols = "grid gap-4 sm:grid-cols-2 lg:grid-cols-4";
   return (
@@ -104,32 +109,36 @@ export function GrammarSubjectColumns({
           const href = count + cloze > 0 ? `/dashboard/subject/${encodeURIComponent(name)}` : undefined;
           return (
             <article key={name} className={`card p-5 flex flex-col ${href ? "" : "opacity-80"}`}>
-              <span
-                className={`w-12 h-12 rounded-xl grid place-items-center font-display text-base font-semibold ${style.tile}`}
-                aria-hidden="true"
-              >
-                {style.mark}
-              </span>
-              <h3 className="mt-3 font-semibold text-ink">{name}</h3>
-              {href ? (
-                <span className="mt-1 flex flex-wrap gap-1.5">
-                  {(count > 0 || !cloze) && (
-                    <span className="rounded-full bg-good-tint px-2 py-0.5 text-xs font-medium text-good tabular">
-                      {subjectDetail(count, countsQuestions)}
-                    </span>
-                  )}
-                  {cloze > 0 && (
-                    <span className="rounded-full bg-brand-tint px-2 py-0.5 text-xs font-medium text-brand tabular">
-                      {clozeDetail(cloze)}
-                    </span>
-                  )}
-                </span>
-              ) : (
-                <span className="mt-1 self-start rounded-full bg-warm-tint px-2 py-0.5 text-xs font-medium text-warm">
-                  Coming soon
-                </span>
-              )}
-              <p className="mt-2 flex-1 text-sm text-ink-soft">{style.blurb}</p>
+              <div className="flex items-start justify-between gap-2">
+                <div className="flex min-w-0 items-center gap-3">
+                  <span
+                    className={`w-12 h-12 shrink-0 rounded-xl grid place-items-center font-display text-base font-semibold ${style.tile}`}
+                    aria-hidden="true"
+                  >
+                    {style.mark}
+                  </span>
+                  <h3 className="font-semibold text-ink">{name}</h3>
+                </div>
+                {href ? (
+                  <span className="flex flex-col items-end gap-1.5">
+                    {(count > 0 || !cloze) && (
+                      <span className="rounded-full bg-good-tint px-2 py-0.5 text-xs font-medium text-good tabular whitespace-nowrap">
+                        {subjectDetail(count, countsQuestions)}
+                      </span>
+                    )}
+                    {cloze > 0 && (
+                      <span className="rounded-full bg-brand-tint px-2 py-0.5 text-xs font-medium text-brand tabular whitespace-nowrap">
+                        {clozeDetail(cloze)}
+                      </span>
+                    )}
+                  </span>
+                ) : (
+                  <span className="rounded-full bg-warm-tint px-2 py-0.5 text-xs font-medium text-warm whitespace-nowrap">
+                    Coming soon
+                  </span>
+                )}
+              </div>
+              <p className="mt-4 flex-1 text-sm text-ink-soft">{style.blurb}</p>
               {href ? (
                 <Link href={href} className="mt-4 btn-primary px-3.5 py-2 text-sm text-center">
                   Start practising
@@ -143,6 +152,8 @@ export function GrammarSubjectColumns({
           );
         })}
       </div>
+
+      {timeSpent && <TimeSpentPanel time={timeSpent} styles={SUBJECT_STYLES} />}
 
       <div>
         <h2 className="font-display text-lg font-semibold text-ink">Your focus topics</h2>
