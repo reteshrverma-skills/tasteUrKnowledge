@@ -36,7 +36,7 @@ export default async function AdminStoryClozePage({
   const status = (["draft", "approved", "rejected"] as const).find((s) => s === params.status) ?? "draft";
   const [stories, counts] = await Promise.all([
     adminStories(programmeOf(session), stage, status),
-    adminStoryCounts(programmeOf(session), stage, status),
+    adminStoryCounts(programmeOf(session), stage),
   ]);
 
   // Stage chips in each stage's colour, as on the Comprehension page.

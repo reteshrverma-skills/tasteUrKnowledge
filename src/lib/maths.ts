@@ -118,6 +118,23 @@ export const availableMathsLevels = cachedUntilFlush(
   }
 );
 
+/** How many questions each stage has, keyed by lower-case stage name. */
+export const mathsLevelCounts = cachedUntilFlush(
+  "maths-level-counts",
+  async (programme: string): Promise<Record<string, number>> => {
+    const rows = await prisma.gsMathsQuestion.groupBy({
+      by: ["stage"],
+      where: { programmeCode: programme },
+      _count: { _all: true },
+    });
+    const out: Record<string, number> = {};
+    for (const r of rows) {
+      if (r.stage) out[r.stage.toLowerCase()] = (out[r.stage.toLowerCase()] ?? 0) + r._count._all;
+    }
+    return out;
+  }
+);
+
 /**
  * A practice round from one subtopic/difficulty cell, picked by the admin's
  * Easy / Medium / Hard mix (question-mix.ts), in random order.

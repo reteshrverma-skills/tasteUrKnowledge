@@ -186,29 +186,52 @@ export function SubjectHeader({
   title,
   level,
   className = "mb-6",
+  back,
+  stages,
   children,
 }: {
   title: string;
   level?: string | null;
   className?: string;
+  /** A back link (e.g. "← Home"), shown just above the card. */
+  back?: React.ReactNode;
+  /** The stage picker, centred inside the card; the how-it-works text is then not shown. */
+  stages?: React.ReactNode;
   children: React.ReactNode;
 }) {
+  const heading = (
+    <>
+      <h1 className="flex flex-wrap items-center gap-2 font-display text-xl font-semibold text-ink">
+        {title}
+        {level && (
+          <span className="rounded-full bg-brand-tint px-2.5 py-0.5 text-sm font-bold text-brand">
+            {level}
+          </span>
+        )}
+      </h1>
+    </>
+  );
   return (
-    <header className={`card p-5 flex flex-col gap-2 md:flex-row md:items-center md:justify-between md:gap-6 ${className}`}>
-      <div className="shrink-0">
-        <p className="text-xs font-semibold tracking-wide text-login-teal">YOUR SUBJECT</p>
-        <h1 className="mt-1 flex flex-wrap items-center gap-2 font-display text-xl font-semibold text-ink">
-          {title}
-          {level && (
-            <span className="rounded-full bg-brand-tint px-2.5 py-0.5 text-sm font-medium text-brand">
-              {level}
-            </span>
-          )}
-        </h1>
-      </div>
-      {/* The how-it-works line sits on the right on wider screens. */}
-      <p className="text-sm text-ink-soft md:text-right lg:whitespace-nowrap">{children}</p>
-    </header>
+    <>
+      {back && <div className="mb-3">{back}</div>}
+      {stages ? (
+        // Title on the left, the stages centred in the card (the empty third
+        // column balances the first). The how-it-works line is left out here.
+        <header className={`card p-5 flex flex-col gap-4 lg:grid lg:grid-cols-[1fr_auto_1fr] lg:items-center lg:gap-6 ${className}`}>
+          <div className="min-w-0">{heading}</div>
+          <nav className="flex flex-wrap justify-center gap-2" aria-label="Stage">
+            {stages}
+          </nav>
+          <span aria-hidden="true" />
+        </header>
+      ) : (
+        <header className={`card p-5 flex flex-col gap-2 md:flex-row md:items-center md:justify-between md:gap-6 ${className}`}>
+          <div className="shrink-0">{heading}</div>
+          {/* The how-it-works line sits on the right on wider screens. */}
+          <p className="text-sm text-ink-soft md:text-right lg:whitespace-nowrap">{children}</p>
+        </header>
+      )}
+    </>
   );
 }
 

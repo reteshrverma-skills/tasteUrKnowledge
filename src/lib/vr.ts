@@ -75,6 +75,23 @@ export const availableVrLevels = cachedUntilFlush(
   }
 );
 
+/** How many questions each stage has, keyed by lower-case stage name. */
+export const vrLevelCounts = cachedUntilFlush(
+  "vr-level-counts",
+  async (programme: string): Promise<Record<string, number>> => {
+    const rows = await prisma.gsVrQuestion.groupBy({
+      by: ["stage"],
+      where: { programmeCode: programme },
+      _count: { _all: true },
+    });
+    const out: Record<string, number> = {};
+    for (const r of rows) {
+      if (r.stage) out[r.stage.toLowerCase()] = (out[r.stage.toLowerCase()] ?? 0) + r._count._all;
+    }
+    return out;
+  }
+);
+
 /** Subtopics at one difficulty, grouped under their topic. */
 export const vrTopicsForLevel = cachedUntilFlush(
   "vr-topics",

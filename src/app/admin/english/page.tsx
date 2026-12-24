@@ -526,8 +526,8 @@ export default function EnglishAdminPage() {
   const isApproved = (p: Passage) => Boolean(p.approvedByAdmin);
   const matchesStatus = (p: Passage) => (status === "approved" ? isApproved(p) : !isApproved(p));
   const atLevel = (p: Passage, l: string) => p.stage?.toLowerCase() === l.toLowerCase();
-  // Counts like Story Cloze: each stage within the chosen status, each status within the chosen stage.
-  const stageCount = (l: string) => passages.filter((p) => atLevel(p, l) && matchesStatus(p)).length;
+  // Counts like Story Cloze: each stage's total (draft + approved), each status within the chosen stage.
+  const stageCount = (l: string) => passages.filter((p) => atLevel(p, l)).length;
   const statusCount = (approved: boolean) => passages.filter((p) => atLevel(p, level) && isApproved(p) === approved).length;
   const levelPassages = passages.filter((p) => atLevel(p, level) && matchesStatus(p));
 

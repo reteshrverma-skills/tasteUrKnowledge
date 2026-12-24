@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { levelButtonStyle } from "@/lib/level-style";
-import { LevelLabel } from "../LevelIcon";
+import { LevelChoice } from "../LevelIcon";
 import { getSession, isReviewer } from "@/lib/auth";
 import { programmeOf } from "@/lib/programme";
 import { scoreStyle } from "@/lib/level-style";
@@ -9,6 +9,7 @@ import {
   NVR_SUBJECT_FULL,
   allowedLevels,
   availableNvrLevels,
+  nvrLevelCounts,
   canAccessLevel,
   nvrCellKey,
   nvrLevelStyle,
@@ -50,9 +51,10 @@ export default async function NonVerbalPage({
   const mixes = await questionMixes();
   // A Reviewer also sees questions still waiting for approval.
   const reviewer = await isReviewer(session);
-  const [access, bankLevels] = await Promise.all([
+  const [access, bankLevels, levelCounts] = await Promise.all([
     allowedLevels(session),
     availableNvrLevels(programme, reviewer),
+    nvrLevelCounts(programme, reviewer),
   ]);
   const levels = bankLevels.filter((level) => canAccessLevel(access, level));
 
@@ -72,7 +74,20 @@ export default async function NonVerbalPage({
 
       <div className="max-w-[1200px] mx-auto px-4 sm:px-6 py-6">
         <WithProfileCard subject={"Non-Verbal"}>
-        <SubjectHeader title={NVR_SUBJECT_FULL} level={activeLevel}>
+        <SubjectHeader title={NVR_SUBJECT_FULL} level={activeLevel}
+          back={<Link href="/dashboard" className="btn-quiet inline-block px-3.5 py-2 text-sm">← Home</Link>}
+          stages={levels.map((level) => (
+            <LevelChoice
+              key={level}
+              level={level}
+              href={`/dashboard/subject/non-verbal?level=${encodeURIComponent(level)}`}
+              active={level === activeLevel}
+              tone={nvrLevelStyle(level)}
+              count={levelCounts[level.toLowerCase()] ?? 0}
+              unit="questions"
+            />
+          ))}
+        >
             Pick a difficulty, open a topic, choose a subtopic — you get up to{" "}
             {mixTotal(mixes.practice)} random questions.
           </SubjectHeader>
@@ -88,37 +103,6 @@ export default async function NonVerbalPage({
           </div>
         ) : (
           <>
-            {/* Back to Home on the left; the stages stay centred (the empty
-                third column balances the first). */}
-            <div className="mb-6 flex flex-col gap-3 md:grid md:grid-cols-[1fr_auto_1fr] md:items-center">
-              <Link
-                href="/dashboard"
-                className="self-start md:justify-self-start btn-quiet px-3.5 py-2 text-sm"
-              >
-                ← Home
-              </Link>
-              <div className="flex flex-wrap justify-center gap-2" aria-label="Stage">
-                {levels.map((level) => {
-                  const isActive = level === activeLevel;
-                  return (
-                    <Link
-                      key={level}
-                      href={`/dashboard/subject/non-verbal?level=${encodeURIComponent(
-                        level
-                      )}`}
-                      aria-current={isActive ? "true" : undefined}
-                      className={`chip chip-lg border transition inline-flex items-center gap-1.5 ${
-                        isActive
-                          ? "bg-brand text-white border-brand shadow-sm"
-                          : `${nvrLevelStyle(level)} hover:brightness-[0.97]`
-                      }`}
-                    >
-                      <LevelLabel level={level} />
-                    </Link>
-                  );
-                })}
-              </div>
-            </div>
 
             {topics.length === 0 ? (
               <div className="card p-10 text-center text-ink-soft text-sm">

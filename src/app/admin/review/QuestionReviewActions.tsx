@@ -16,8 +16,9 @@ const LEVEL_TONE: Record<DifficultyLevel, string> = {
  * Approve, Reject (opens a box for the reason) and Undo for one bank question.
  * A rejected question can have its reason changed by rejecting it again.
  * Easy / Medium / Hard sets how hard it is, saved on click; pressing the
- * chosen one again clears it. The stage buttons above it move the question
- * to another stage, saved on click.
+ * chosen one again clears it. The stage buttons above it pick another stage,
+ * and the question moves only when Move is pressed, so a stray click changes
+ * nothing.
  */
 export function QuestionReviewActions({
   subject,
@@ -46,6 +47,9 @@ export function QuestionReviewActions({
   const [rejecting, setRejecting] = useState(false);
   const [reason, setReason] = useState(rejectReason ?? "");
   const busy = saving || refreshing;
+  // A stage is only picked by the chips; nothing moves until Move is pressed.
+  const [target, setTarget] = useState<string | null>(null);
+  const isCurrent = (s: string) => stage?.toLowerCase() === s.toLowerCase();
 
   const send = async (
     action: "approve" | "reject" | "undo" | "difficulty" | "stage",
@@ -115,23 +119,39 @@ export function QuestionReviewActions({
         <div className="ml-auto flex flex-col items-end gap-2">
         <div className="flex flex-wrap justify-end items-center gap-2" role="group" aria-label="Stage">
           {NVR_STAGES.map((s) => {
-            const chosen = stage?.toLowerCase() === s.toLowerCase();
+            const current = isCurrent(s);
+            const picked = target === s;
             return (
               <button
                 key={s}
                 type="button"
-                aria-pressed={chosen}
-                onClick={() => !chosen && send("stage", undefined, s)}
+                aria-pressed={picked}
+                onClick={() => setTarget(current || picked ? null : s)}
                 disabled={busy}
-                title={chosen ? "Current stage" : `Move to ${s}`}
+                title={current ? "Current stage" : picked ? "Press again to cancel" : `Pick ${s}, then press Move`}
                 className={`rounded-full border px-3 py-1 text-xs font-semibold transition disabled:opacity-50 ${
-                  chosen ? "bg-brand text-white border-brand" : `${difficultyStyle(s)} hover:brightness-[0.97]`
+                  current
+                    ? "bg-brand text-white border-brand"
+                    : `${difficultyStyle(s)} hover:brightness-[0.97] ${picked ? "ring-2 ring-brand ring-offset-1" : ""}`
                 }`}
               >
                 {s}
               </button>
             );
           })}
+          <button
+            type="button"
+            onClick={async () => {
+              if (!target) return;
+              await send("stage", undefined, target);
+              setTarget(null);
+            }}
+            disabled={busy || !target}
+            title={target ? `Move this question from ${stage ?? "no stage"} to ${target}` : "Pick a stage first"}
+            className="btn-primary border border-brand px-3 py-1 text-xs disabled:opacity-40"
+          >
+            {target ? `Move to ${target}` : "Move"}
+          </button>
         </div>
         <div className="flex flex-wrap justify-end items-center gap-2" role="group" aria-label="Difficulty">
           {DIFFICULTY_LEVELS.map((level) => {

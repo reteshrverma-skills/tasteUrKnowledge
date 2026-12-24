@@ -77,6 +77,23 @@ export const availableNvrLevels = cachedUntilFlush(
   }
 );
 
+/** How many questions each stage has, keyed by lower-case stage name. */
+export const nvrLevelCounts = cachedUntilFlush(
+  "nvr-level-counts",
+  async (programme: string, reviewer: boolean): Promise<Record<string, number>> => {
+    const rows = await prisma.gsNvrQuestion.groupBy({
+      by: ["stage"],
+      where: { programmeCode: programme, ...nvrApproval(reviewer) },
+      _count: { _all: true },
+    });
+    const out: Record<string, number> = {};
+    for (const r of rows) {
+      if (r.stage) out[r.stage.toLowerCase()] = (out[r.stage.toLowerCase()] ?? 0) + r._count._all;
+    }
+    return out;
+  }
+);
+
 /**
  * Subtopics at one difficulty, grouped under their topic so the picker can
  * show one collapsible frame per topic - the same shape as Maths.

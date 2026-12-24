@@ -65,8 +65,8 @@ export async function adminStories(programme: string, stage: string | null, stat
   return rows.map((r) => ({ ...r, id: Number(r.id) }));
 }
 
-/** How many stories per stage and per status, each counted within the other filter. */
-export async function adminStoryCounts(programme: string, stage: string | null, status: StoryStatus | null) {
+/** How many stories per stage (all statuses) and per status within the chosen stage. */
+export async function adminStoryCounts(programme: string, stage: string | null) {
   const rows = await prisma.gsStoryCloze.groupBy({
     by: ["stage", "status"],
     where: { programmeCode: programme },
@@ -75,7 +75,8 @@ export async function adminStoryCounts(programme: string, stage: string | null, 
   const byStage: Record<string, number> = {};
   const byStatus: Record<string, number> = {};
   for (const r of rows) {
-    if (!status || r.status === status) byStage[r.stage] = (byStage[r.stage] ?? 0) + r._count._all;
+    // A stage's count is all its stories, whatever their status.
+    byStage[r.stage] = (byStage[r.stage] ?? 0) + r._count._all;
     if (!stage || r.stage === stage) byStatus[r.status] = (byStatus[r.status] ?? 0) + r._count._all;
   }
   return { byStage, byStatus };

@@ -3,7 +3,7 @@ import { levelButtonStyle } from "@/lib/level-style";
 import { getSession, isReviewer } from "@/lib/auth";
 import { programmeOf } from "@/lib/programme";
 import Link from "next/link";
-import { LevelLabel } from "../LevelIcon";
+import { LevelChoice } from "../LevelIcon";
 import { redirect } from "next/navigation";
 import {
   COMP_NEWEST_FIRST,
@@ -140,7 +140,20 @@ export default async function SubjectPage({
 
       <div className="max-w-[1200px] mx-auto px-4 sm:px-6 py-6">
         <WithProfileCard subject={name}>
-        <SubjectHeader title={name} level={activeLevel}>
+        <SubjectHeader title={name} level={activeLevel}
+          back={<Link href={isEnglish ? `/dashboard/subject/${encodeURIComponent(name)}` : "/dashboard"} className="btn-quiet inline-block px-3.5 py-2 text-sm">{isEnglish ? `← ${name}` : "← Home"}</Link>}
+          stages={levels.map((level) => (
+            <LevelChoice
+              key={level}
+              level={level}
+              href={`/dashboard/subject/${encodeURIComponent(name)}?level=${encodeURIComponent(level)}`}
+              active={level === activeLevel}
+              tone={difficultyStyle(level)}
+              count={byDifficulty.get(level)?.length ?? 0}
+              unit="comprehensions"
+            />
+          ))}
+        >
             Each comprehension gives you {QUESTIONS_PER_COMP_ROUND} random
             questions, so it is worth coming back to.
           </SubjectHeader>
@@ -161,38 +174,6 @@ export default async function SubjectPage({
           </div>
         ) : (
           <>
-            {/* Same difficulty selector as Maths and Non-Verbal */}
-            {/* Back to Home on the left; the stages stay centred (the empty
-                third column balances the first). */}
-            <div className="mb-6 flex flex-col gap-3 md:grid md:grid-cols-[1fr_auto_1fr] md:items-center">
-              <Link
-                href={isEnglish ? `/dashboard/subject/${encodeURIComponent(name)}` : "/dashboard"}
-                className="self-start md:justify-self-start btn-quiet px-3.5 py-2 text-sm"
-              >
-                {isEnglish ? `← ${name}` : "← Home"}
-              </Link>
-              <div className="flex flex-wrap justify-center gap-2" aria-label="Stage">
-                {levels.map((level) => {
-                  const isActive = level === activeLevel;
-                  return (
-                    <Link
-                      key={level}
-                      href={`/dashboard/subject/${encodeURIComponent(
-                        name
-                      )}?level=${encodeURIComponent(level)}`}
-                      aria-current={isActive ? "true" : undefined}
-                      className={`chip chip-lg border transition inline-flex items-center gap-1.5 ${
-                        isActive
-                          ? "bg-brand text-white border-brand shadow-sm"
-                          : `${difficultyStyle(level)} hover:brightness-[0.97]`
-                      }`}
-                    >
-                      <LevelLabel level={level} />
-                    </Link>
-                  );
-                })}
-              </div>
-            </div>
 
             <div className="space-y-8">
               {[activeLevel].filter(Boolean).map((level) => {

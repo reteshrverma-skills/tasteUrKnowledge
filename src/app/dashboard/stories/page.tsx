@@ -11,7 +11,7 @@ import {
 } from "@/lib/student";
 import { levelButtonStyle } from "@/lib/level-style";
 import { studentStories } from "@/lib/story-cloze";
-import { LevelLabel } from "../subject/LevelIcon";
+import { LevelChoice } from "../subject/LevelIcon";
 import { WithProfileCard } from "../ProfileColumn";
 import { SubjectHeader } from "../StudentHome";
 
@@ -40,7 +40,20 @@ export default async function StoriesPage({ searchParams }: { searchParams: Prom
     <div className="min-h-screen bg-ground">
       <div className="max-w-[1200px] mx-auto px-4 sm:px-6 py-6">
         <WithProfileCard subject="English">
-          <SubjectHeader title="Story Cloze" level={active}>
+          <SubjectHeader title="Story Cloze" level={active}
+          back={<Link href="/dashboard/subject/English" className="btn-quiet inline-block px-3.5 py-2 text-sm">← English</Link>}
+          stages={levels.map((level) => (
+            <LevelChoice
+              key={level}
+              level={level}
+              href={`/dashboard/stories?level=${encodeURIComponent(level)}`}
+              active={level === active}
+              tone={difficultyStyle(level)}
+              count={stories.filter((s) => s.stage === level).length}
+              unit="stories"
+            />
+          ))}
+        >
             Drag the right word into each blank - or tap a word, then the blank. Some words don&apos;t fit anywhere, and
             you get one more try at any you get wrong.
           </SubjectHeader>
@@ -55,33 +68,6 @@ export default async function StoriesPage({ searchParams }: { searchParams: Prom
             </div>
           ) : (
             <>
-              <div className="mb-6 flex flex-col gap-3 md:grid md:grid-cols-[1fr_auto_1fr] md:items-center">
-                <Link
-                  href="/dashboard/subject/English"
-                  className="self-start md:justify-self-start btn-quiet px-3.5 py-2 text-sm"
-                >
-                  ← English
-                </Link>
-                <div className="flex flex-wrap justify-center gap-2" aria-label="Stage">
-                  {levels.map((level) => {
-                    const isActive = level === active;
-                    return (
-                      <Link
-                        key={level}
-                        href={`/dashboard/stories?level=${encodeURIComponent(level)}`}
-                        aria-current={isActive ? "true" : undefined}
-                        className={`chip chip-lg border transition inline-flex items-center gap-1.5 ${
-                          isActive
-                            ? "bg-brand text-white border-brand shadow-sm"
-                            : `${difficultyStyle(level)} hover:brightness-[0.97]`
-                        }`}
-                      >
-                        <LevelLabel level={level} />
-                      </Link>
-                    );
-                  })}
-                </div>
-              </div>
 
               <section>
                 <div className="flex items-center gap-2.5 mb-3">

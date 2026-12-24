@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { LEVEL_STAGES } from "@/lib/level-style";
 
 /**
@@ -84,18 +85,57 @@ export function LevelIcon({
  * A level button's contents: its icon, its name, and its stage below the name.
  *
  * The text has a fixed width, wide enough for "Challenger", so every level
- * button comes out the same size.
+ * button comes out the same size. With a count, the name reads "Starter (61)"
+ * and the text is wider to fit it.
  */
-export function LevelLabel({ level }: { level: string }) {
+export function LevelLabel({ level, count }: { level: string; count?: number }) {
   const stage = LEVEL_STAGES[level.toLowerCase()];
 
   return (
     <>
       <LevelIcon level={level} />
-      <span className="flex w-[4.75rem] flex-col text-center leading-tight">
-        {level}
+      <span className={`flex ${count === undefined ? "w-[4.75rem]" : "w-[7.25rem]"} flex-col text-center leading-tight`}>
+        <span className="whitespace-nowrap">
+          {level}
+          {count !== undefined && <span className="tabular"> ({count.toLocaleString()})</span>}
+        </span>
         {stage && <span className="text-[0.6875rem] font-medium">{stage}</span>}
       </span>
     </>
+  );
+}
+
+/**
+ * One stage to pick: the stage button (icon, name, year group) with a
+ * matching small box under it saying how many it holds, e.g. "5,422 questions".
+ * The whole pair is one link.
+ */
+export function LevelChoice({
+  level,
+  href,
+  active,
+  tone,
+  count,
+  unit,
+}: {
+  level: string;
+  href: string;
+  active: boolean;
+  /** The stage's colours when not chosen, e.g. difficultyStyle(level). */
+  tone: string;
+  count: number;
+  /** What is counted, plural: "questions", "comprehensions", "stories". */
+  unit: string;
+}) {
+  const look = active ? "bg-brand text-white border-brand shadow-sm" : `${tone} group-hover:brightness-[0.97]`;
+  return (
+    <Link href={href} aria-current={active ? "true" : undefined} className="group flex flex-col gap-1">
+      <span className={`chip chip-lg border transition inline-flex items-center gap-1.5 ${look}`}>
+        <LevelLabel level={level} />
+      </span>
+      <span className={`rounded-lg border px-2 py-0.5 text-center text-xs font-semibold tabular transition ${look}`}>
+        {count.toLocaleString()} {unit}
+      </span>
+    </Link>
   );
 }
