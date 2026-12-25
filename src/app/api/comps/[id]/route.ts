@@ -38,7 +38,7 @@ export async function GET(
         yearName: true,
         subjectName: true,
         stage: true,
-        approvedByAdmin: true,
+        status: true,
         programmeCode: true,
       },
     });
@@ -53,7 +53,7 @@ export async function GET(
     if (
       !comp ||
       (!isAdmin &&
-        ((!comp.approvedByAdmin && !reviewer) || comp.programmeCode !== session.programme))
+        ((comp.status !== "P" && !reviewer) || comp.programmeCode !== session.programme))
     ) {
       return NextResponse.json(
         { error: "Comprehension not found" },
@@ -89,7 +89,7 @@ export async function GET(
 
     // The approval flag is admin business; undefined drops it from the JSON.
     return NextResponse.json(
-      { ...comp, approvedByAdmin: undefined, questions },
+      { ...comp, status: undefined, questions },
       { status: 200 }
     );
   } catch (error) {

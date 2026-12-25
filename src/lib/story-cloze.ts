@@ -1,5 +1,6 @@
 import { randomInt } from "node:crypto";
 import { prisma } from "@/lib/prisma";
+import { asAdmin } from "@/lib/status-tracker";
 import { RECENT_SCORES, canAccessLevel, type LevelAccess } from "@/lib/student";
 import {
   draftProblems,
@@ -23,7 +24,24 @@ import {
 
 export * from "@/lib/story-cloze-rules";
 
-export type StoryStatus = "draft" | "approved" | "rejected";
+/**
+ * Where a story stands. Stored as one letter (migration 085): draft N,
+ * approved A, rejected R (also what Return on the Publish screen sets, reason
+ * in rejectReason), published P (students see P only).
+ */
+export type StoryStatus = "draft" | "approved" | "rejected" | "published";
+
+export const STORY_LETTER = {
+  draft: "N",
+  approved: "A",
+  rejected: "R",
+  published: "P",
+} as const satisfies Record<StoryStatus, string>;
+
+/** The status a stored letter stands for; anything unknown reads as draft. */
+export function storyStatusOf(letter: string): StoryStatus {
+  return (Object.keys(STORY_LETTER) as StoryStatus[]).find((k) => STORY_LETTER[k] === letter) ?? "draft";
+}
 
 export class StoryError extends Error {
   constructor(message: string, readonly status = 400) {
@@ -46,7 +64,7 @@ function shuffled<T>(items: T[]): T[] {
 
 export async function adminStories(programme: string, stage: string | null, status: StoryStatus | null) {
   const rows = await prisma.gsStoryCloze.findMany({
-    where: { programmeCode: programme, ...(stage ? { stage } : {}), ...(status ? { status } : {}) },
+    where: { programmeCode: programme, ...(stage ? { stage } : {}), ...(status ? { status: STORY_LETTER[status] } : {}) },
     orderBy: { id: "desc" },
     select: {
       id: true,
@@ -62,7 +80,7 @@ export async function adminStories(programme: string, stage: string | null, stat
       _count: { select: { blanks: true, attempts: true } },
     },
   });
-  return rows.map((r) => ({ ...r, id: Number(r.id) }));
+  return rows.map((r) => ({ ...r, id: Number(r.id), status: storyStatusOf(r.status) }));
 }
 
 /** How many stories per stage (all statuses) and per status within the chosen stage. */
@@ -77,7 +95,8 @@ export async function adminStoryCounts(programme: string, stage: string | null) 
   for (const r of rows) {
     // A stage's count is all its stories, whatever their status.
     byStage[r.stage] = (byStage[r.stage] ?? 0) + r._count._all;
-    if (!stage || r.stage === stage) byStatus[r.status] = (byStatus[r.status] ?? 0) + r._count._all;
+    const key = storyStatusOf(r.status);
+    if (!stage || r.stage === stage) byStatus[key] = (byStatus[key] ?? 0) + r._count._all;
   }
   return { byStage, byStatus };
 }
@@ -110,7 +129,7 @@ export async function adminStory(id: bigint, programme: string) {
     markup: toMarkup(s.story, answers),
     explanations: s.blanks.map((b) => b.explanation ?? ""),
     distractors: s.distractors,
-    status: s.status as StoryStatus,
+    status: storyStatusOf(s.status),
     rejectReason: s.rejectReason,
     source: s.source,
     reviewedAt: s.reviewedAt,
@@ -144,31 +163,40 @@ export async function saveStory(
     story,
     stage: draft.stage,
     distractors: draft.distractors.map((w) => w.trim()),
-    status: "draft",
+    status: STORY_LETTER.draft,
     rejectReason: null,
     reviewedAt: null,
     reviewedBy: null,
   };
 
   if (id === null) {
-    const created = await prisma.gsStoryCloze.create({
-      data: { ...data, programmeCode: programme, source, createdBy: BigInt(adminId), blanks: { create: blanks } },
-      select: { id: true },
-    });
+    const created = await asAdmin(
+      adminId,
+      prisma.gsStoryCloze.create({
+        data: { ...data, programmeCode: programme, source, createdBy: BigInt(adminId), blanks: { create: blanks } },
+        select: { id: true },
+      })
+    );
     return Number(created.id);
   }
 
   const existing = await prisma.gsStoryCloze.findFirst({
     where: { id, programmeCode: programme },
-    select: { _count: { select: { blanks: true, attempts: true } } },
+    select: { status: true, _count: { select: { blanks: true, attempts: true } } },
   });
   if (!existing) throw new StoryError("That story was not found", 404);
+  // Saving sends a story back to draft, which would take it off students.
+  if (existing.status === STORY_LETTER.published) {
+    throw new StoryError("This story is published. Return it from the Publish page before changing it.", 409);
+  }
   if (existing._count.attempts > 0 && existing._count.blanks !== blanks.length) {
     throw new StoryError(
       `Students have already tried this story, so it must keep ${existing._count.blanks} blanks.`
     );
   }
   await prisma.$transaction([
+    // Names the admin for the status tracker (migration 083).
+    prisma.$queryRaw`SELECT set_config('app.admin_id', ${String(adminId)}, true)`,
     prisma.gsStoryCloze.update({ where: { id }, data }),
     ...blanks.map((b) =>
       prisma.gsStoryClozeBlank.upsert({
@@ -183,25 +211,31 @@ export async function saveStory(
   return Number(id);
 }
 
-/** Approve, reject (with a reason) or return a story to draft. */
+/**
+ * Approve, reject (with a reason) or return a story to draft. A published
+ * story is left alone: only Return on the Publish screen takes it back.
+ */
 export async function setStoryStatus(
   id: bigint,
   programme: string,
   adminId: number,
-  status: StoryStatus,
+  status: "draft" | "approved" | "rejected",
   reason: string | null
 ) {
   if (status === "rejected" && !reason?.trim()) throw new StoryError("Give a reason for rejecting");
-  const { count } = await prisma.gsStoryCloze.updateMany({
-    where: { id, programmeCode: programme },
-    data: {
-      status,
-      rejectReason: status === "rejected" ? reason!.trim().slice(0, 1000) : null,
-      reviewedAt: status === "draft" ? null : new Date(),
-      reviewedBy: status === "draft" ? null : BigInt(adminId),
-    },
-  });
-  if (!count) throw new StoryError("That story was not found", 404);
+  const { count } = await asAdmin(
+    adminId,
+    prisma.gsStoryCloze.updateMany({
+      where: { id, programmeCode: programme, status: { not: STORY_LETTER.published } },
+      data: {
+        status: STORY_LETTER[status],
+        rejectReason: status === "rejected" ? reason!.trim().slice(0, 1000) : null,
+        reviewedAt: status === "draft" ? null : new Date(),
+        reviewedBy: status === "draft" ? null : BigInt(adminId),
+      },
+    })
+  );
+  if (!count) throw new StoryError("That story was not found, or it is published", 404);
 }
 
 /** Titles already used at a stage, so a generated story picks a new one. */
@@ -218,9 +252,9 @@ export async function storyTitles(programme: string, stage: string): Promise<str
 // Students
 // ---------------------------------------------------------------------------
 
-const APPROVED = { status: "approved" } as const;
+const APPROVED = { status: STORY_LETTER.published } as const;
 
-/** Approved only - except for a Reviewer, who tests every story whatever its status. */
+/** Published only - except for a Reviewer, who tests every story whatever its status. */
 function storyApproval(reviewer: boolean) {
   return reviewer ? {} : APPROVED;
 }

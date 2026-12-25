@@ -6,6 +6,7 @@ import { prisma } from "@/lib/prisma";
 import { WelcomeCard } from "@/app/dashboard/StudentHome";
 import { reviewCounts } from "@/lib/question-review";
 import type { ReportSubject } from "@/lib/reported-questions";
+import { storyStatusOf, type StoryStatus } from "@/lib/story-cloze";
 
 /** The same mark and colour per subject as the student dashboard. */
 const STYLE = {
@@ -36,21 +37,29 @@ export default async function AdminSubjectsPage() {
     reviewCounts("vr", programme, ALL),
     reviewCounts("nvr", programme, ALL),
     prisma.gsEnglishComp.groupBy({
-      by: ["approvedByAdmin"],
+      by: ["status"],
       where: { programmeCode: programme, subjectName: { equals: "English", mode: "insensitive" } },
       _count: { _all: true },
     }),
     prisma.gsStoryCloze.groupBy({ by: ["status"], where: { programmeCode: programme }, _count: { _all: true } }),
   ]);
 
-  const compApproved = comps.find((c) => c.approvedByAdmin === true)?._count._all ?? 0;
-  const compToReview = comps.filter((c) => c.approvedByAdmin !== true).reduce((n, c) => n + c._count._all, 0);
-  const story = (s: string) => stories.find((r) => r.status === s)?._count._all ?? 0;
+  const comp = (...letters: string[]) =>
+    comps.filter((c) => letters.includes(c.status)).reduce((n, c) => n + c._count._all, 0);
+  const compPublished = comp("P");
+  const compApproved = comp("A");
+  const compToReview = comp("N", "R");
+  const story = (s: StoryStatus) =>
+    stories.filter((r) => storyStatusOf(r.status) === s).reduce((n, r) => n + r._count._all, 0);
 
-  const bank = (key: ReportSubject, c: { todo: number; approved: number; rejected: number }) => ({
+  const bank = (
+    key: ReportSubject,
+    c: { todo: number; approved: number; rejected: number; published: number }
+  ) => ({
     counts: [
       { label: "To review", value: c.todo, cls: "bg-ground text-ink-soft" },
       { label: "Approved", value: c.approved, cls: "bg-good-tint text-good" },
+      ...(key === "nvr" ? [{ label: "Published", value: c.published, cls: "bg-good text-white" }] : []),
       { label: "Rejected", value: c.rejected, cls: "bg-poor-tint text-poor" },
     ] as Count[],
     actions: [
@@ -66,8 +75,10 @@ export default async function AdminSubjectsPage() {
       counts: [
         { label: "Comprehensions to approve", value: compToReview, cls: "bg-ground text-ink-soft" },
         { label: "Approved", value: compApproved, cls: "bg-good-tint text-good" },
+        { label: "Published", value: compPublished, cls: "bg-good text-white" },
         { label: "Stories in draft", value: story("draft"), cls: "bg-fair-tint text-fair" },
         { label: "Stories approved", value: story("approved"), cls: "bg-good-tint text-good" },
+        { label: "Stories published", value: story("published"), cls: "bg-good text-white" },
       ],
       actions: [
         { href: "/admin/english", label: "Comprehension", primary: true },

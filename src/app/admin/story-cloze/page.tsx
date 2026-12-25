@@ -10,6 +10,7 @@ import { StoryRow } from "./StoryRow";
 const STATUS: Record<StoryStatus, { label: string; cls: string }> = {
   draft: { label: "Draft", cls: "bg-fair-tint text-fair" },
   approved: { label: "Approved", cls: "bg-good-tint text-good" },
+  published: { label: "Published", cls: "bg-good text-white" },
   rejected: { label: "Rejected", cls: "bg-poor-tint text-poor" },
 };
 
@@ -33,7 +34,7 @@ export default async function AdminStoryClozePage({
   // No "All stages": one stage at a time, Starter first.
   const stage = STORY_STAGES.find((s) => s === params.stage) ?? STORY_STAGES[0];
   // No "All" status: the list always shows one status, drafts first.
-  const status = (["draft", "approved", "rejected"] as const).find((s) => s === params.status) ?? "draft";
+  const status = (["draft", "approved", "published", "rejected"] as const).find((s) => s === params.status) ?? "draft";
   const [stories, counts] = await Promise.all([
     adminStories(programmeOf(session), stage, status),
     adminStoryCounts(programmeOf(session), stage),
@@ -51,7 +52,7 @@ export default async function AdminStoryClozePage({
         ← Subjects
       </Link>
       <WelcomeCard eyebrow="CONTENT" title="Story Cloze">
-        Short stories with blanks and a word bank. Write one, or draft one with Claude, then approve it so students see it.
+        Short stories with blanks and a word bank. Write one, or draft one with Claude, approve it, then publish it from the Publish page so students see it.
       </WelcomeCard>
 
       <div className="card p-5 space-y-4">

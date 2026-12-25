@@ -58,11 +58,11 @@ export const loadGrammarHome = cache(async (session: Session | null) => {
     // questions rather than comprehensions. A subject missing from here
     // reads as "Coming soon" however much content it actually has.
     prisma.gsMathsQuestion.count({ where: { programmeCode: programme } }),
-    // Non-Verbal counts only approved questions - all students can open.
+    // Non-Verbal counts only published questions - all students can open.
     prisma.gsNvrQuestion.count({ where: { programmeCode: programme, ...nvrApproval(reviewer) } }),
     prisma.gsVrQuestion.count({ where: { programmeCode: programme } }),
-    // Approved Story Cloze stories, shown on the English card beside its comprehensions.
-    prisma.gsStoryCloze.count({ where: { programmeCode: programme, ...(reviewer ? {} : { status: "approved" }) } }),
+    // Published Story Cloze stories, shown on the English card beside its comprehensions.
+    prisma.gsStoryCloze.count({ where: { programmeCode: programme, ...(reviewer ? {} : { status: "P" }) } }),
     // What a parent has asked this child to work on.
     session?.userType === "STUDENT"
       ? focusFor(session.userId)

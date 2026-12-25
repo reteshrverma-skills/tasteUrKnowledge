@@ -91,12 +91,17 @@ export function QuestionReviewActions({
   return (
     <div className="space-y-3">
       <div className="flex flex-wrap items-center gap-3">
-        {status !== "approved" && (
+        {/* A published question is live for students: only Return on the
+            Publish screen takes it back. */}
+        {status === "published" && (
+          <span className="text-xs text-ink-soft">Published - return it from the Publish page to change it.</span>
+        )}
+        {status !== "approved" && status !== "published" && (
           <button type="button" onClick={() => send("approve")} disabled={busy} className="btn-primary border border-brand px-3 py-1 text-xs">
             {busy ? "Saving…" : "✓ Approve"}
           </button>
         )}
-        {!rejecting && (
+        {!rejecting && status !== "published" && (
           <button
             type="button"
             onClick={() => {
@@ -110,7 +115,7 @@ export function QuestionReviewActions({
             {status === "rejected" ? "Change reason" : "✗ Reject"}
           </button>
         )}
-        {status !== "todo" && (
+        {status !== "todo" && status !== "published" && (
           <button type="button" onClick={() => send("undo")} disabled={busy} className="btn-quiet px-3 py-1 text-xs">
             Undo review
           </button>

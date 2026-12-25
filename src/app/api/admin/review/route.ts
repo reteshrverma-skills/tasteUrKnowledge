@@ -14,7 +14,7 @@ import {
 
 /**
  * Admin-only: approves or rejects (with a reason) a bank question as this
- * admin, or undoes its review. Action "difficulty" with level "Easy" |
+ * admin, or undoes its review (publishing is on /api/admin/publish). Action "difficulty" with level "Easy" |
  * "Medium" | "Hard" | null sets how hard it is instead, and action "stage"
  * with stage "Starter" … "Master" moves it to another stage.
  * Only questions in the admin's own programme can be changed.

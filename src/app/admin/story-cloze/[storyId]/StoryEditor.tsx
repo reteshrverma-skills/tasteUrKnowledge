@@ -19,7 +19,7 @@ interface Story {
   markup: string;
   explanations: string[];
   distractors: string[];
-  status: "draft" | "approved" | "rejected";
+  status: "draft" | "approved" | "rejected" | "published";
   rejectReason: string | null;
   source: string;
   reviewedAt: Date | null;
@@ -37,7 +37,8 @@ async function send(url: string, body: unknown, method = "POST") {
 /**
  * The Story Cloze editor: write the story with answers in [[brackets]], a
  * reason per blank and the extra words - or have Claude draft it - with a
- * live preview. Saving keeps it as a draft; Approve makes it visible.
+ * live preview. Saving keeps it as a draft; Approve, then Publish (on the
+ * Publish page) makes it visible. A published story cannot be changed here.
  */
 export function StoryEditor({ story, aiEnabled }: { story: Story | null; aiEnabled: boolean }) {
   const router = useRouter();
@@ -94,7 +95,7 @@ export function StoryEditor({ story, aiEnabled }: { story: Story | null; aiEnabl
       if (story) {
         await send(`/api/admin/story-cloze/${story.id}`, body, "PATCH");
         setDirty(false);
-        setDone("Saved as a draft. Approve it to show it to students.");
+        setDone("Saved as a draft. Approve and publish it to show it to students.");
         router.refresh();
       } else {
         const { id } = await send("/api/admin/story-cloze", body);
@@ -106,7 +107,13 @@ export function StoryEditor({ story, aiEnabled }: { story: Story | null; aiEnabl
     run(status, async () => {
       await send(`/api/admin/story-cloze/${story!.id}/status`, { status, reason });
       setReason("");
-      setDone(status === "approved" ? "Approved - students can now see it." : status === "rejected" ? "Rejected." : "Back to draft.");
+      setDone(
+        status === "approved"
+          ? "Approved - publish it from the Publish page to show it to students."
+          : status === "rejected"
+          ? "Rejected."
+          : "Back to draft."
+      );
       router.refresh();
     });
 
@@ -208,14 +215,22 @@ export function StoryEditor({ story, aiEnabled }: { story: Story | null; aiEnabl
           <div className="pt-4 border-t border-line space-y-3">
             <p className="text-sm">
               Status:{" "}
-              <strong className={story.status === "approved" ? "text-good" : story.status === "rejected" ? "text-poor" : "text-fair"}>
-                {story.status === "approved" ? "Approved" : story.status === "rejected" ? "Rejected" : "Draft"}
+              <strong className={story.status === "approved" || story.status === "published" ? "text-good" : story.status === "rejected" ? "text-poor" : "text-fair"}>
+                {story.status === "published"
+                  ? "Published"
+                  : story.status === "approved"
+                  ? "Approved"
+                  : story.status === "rejected"
+                  ? "Rejected"
+                  : "Draft"}
               </strong>
               {story.reviewedBy && <span className="text-ink-faint"> · by {story.reviewedBy}</span>}
               <span className="text-ink-faint"> · {story.attempts} goes by students</span>
             </p>
             {story.rejectReason && <p className="text-sm text-poor whitespace-pre-line">Reason: {story.rejectReason}</p>}
-            {dirty ? (
+            {story.status === "published" ? (
+              <p className="text-xs text-ink-faint">Published - return it from the Publish page to change it.</p>
+            ) : dirty ? (
               <p className="text-xs text-ink-faint">Save your changes before approving.</p>
             ) : (
               <div className="flex flex-wrap items-start gap-2">

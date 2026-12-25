@@ -1,4 +1,5 @@
 import { prisma } from "@/lib/prisma";
+import { asAdmin } from "@/lib/status-tracker";
 import { clearBankCache } from "@/lib/bank-cache";
 import { NVR_STAGES } from "@/lib/level-style";
 import { displayName } from "@/lib/english";
@@ -13,12 +14,15 @@ import { questionContents, type QuestionContent, type ReportSubject } from "@/li
  * which admin (adminReviewedAt / adminReviewedBy, migration 064) and, for a
  * rejection, why (adminRejectReason, migration 066). Undoing clears all three.
  * The one-letter status (migration 075) says the same at a glance - N new,
- * A approved, R rejected - and is what the lists filter on.
+ * A approved, R rejected - and is what the lists filter on. P published
+ * (migration 081) follows A: for Non-Verbal, students see only P. Return on the
+ * Publish screen rejects it (R) with a reason, kept in adminRejectReason. Publishing and returning live in lib/publish.ts.
  */
 
 export {
   DIFFICULTY_LEVELS,
   MAX_REJECT_REASON,
+  NVR_ONLY_STATUSES,
   REVIEW_STATUSES,
   difficultyLevelFrom,
   reviewStatusFrom,
@@ -46,12 +50,13 @@ export interface BankQuestion extends QuestionContent {
 }
 
 /** The status letter stored on a question (migration 075). */
-export const STATUS_LETTER = { todo: "N", approved: "A", rejected: "R" } as const satisfies Record<ReviewStatus, string>;
+export const STATUS_LETTER = { todo: "N", approved: "A", rejected: "R", published: "P" } as const satisfies Record<ReviewStatus, string>;
 
 const STATUS_WHERE = {
   todo: { status: STATUS_LETTER.todo },
   approved: { status: STATUS_LETTER.approved },
   rejected: { status: STATUS_LETTER.rejected },
+  published: { status: STATUS_LETTER.published },
 } as const;
 
 function whereOf(programme: string, f: Partial<ReviewFilter>) {
@@ -78,8 +83,13 @@ export async function reviewCounts(
       ? prisma.gsVrQuestion.count({ where })
       : prisma.gsNvrQuestion.count({ where });
   };
-  const [todo, approved, rejected] = await Promise.all([count("todo"), count("approved"), count("rejected")]);
-  return { todo, approved, rejected };
+  const [todo, approved, rejected, published] = await Promise.all([
+    count("todo"),
+    count("approved"),
+    count("rejected"),
+    count("published"),
+  ]);
+  return { todo, approved, rejected, published };
 }
 
 /** How many questions are Easy / Medium / Hard / not set, within the stage, topic and subtopic chosen. */
@@ -176,7 +186,14 @@ export async function reviewQuestions(
     const rejectReason = r?.adminRejectReason ?? null;
     return {
       ...q,
-      status: r?.status === STATUS_LETTER.approved ? "approved" : r?.status === STATUS_LETTER.rejected ? "rejected" : "todo",
+      status:
+        r?.status === STATUS_LETTER.approved
+          ? "approved"
+          : r?.status === STATUS_LETTER.rejected
+          ? "rejected"
+          : r?.status === STATUS_LETTER.published
+          ? "published"
+          : "todo",
       rejectReason,
       difficultyLevel: difficultyLevelFrom(r?.difficultyLevel),
       reviewedAt: r?.adminReviewedAt ?? null,
@@ -189,8 +206,10 @@ export type ReviewAction = { kind: "approve" } | { kind: "reject"; reason: strin
 
 /**
  * Approves or rejects (with a reason) one question in the admin's programme,
- * as this admin, or undoes its review. Returns how many rows changed: 0 when
- * it is not in the programme, or there is no review to undo.
+ * as this admin, or undoes its review. A published question is left alone:
+ * it is taken off students only by Return on the Publish screen. Returns how
+ * many rows changed: 0 when it is not in the programme, is published, or
+ * there is no review to undo.
  */
 export async function setQuestionReview(
   subject: ReportSubject,
@@ -203,7 +222,8 @@ export async function setQuestionReview(
     where: {
       id: BigInt(questionId),
       programmeCode: programme,
-      ...(action.kind === "undo" ? { adminReviewedAt: { not: null } } : {}),
+      status: { not: STATUS_LETTER.published },
+      ...(action.kind === "undo" ? { status: { notIn: [STATUS_LETTER.published, STATUS_LETTER.todo] } } : {}),
     },
     data:
       action.kind === "undo"
@@ -215,13 +235,16 @@ export async function setQuestionReview(
             adminRejectReason: action.kind === "reject" ? action.reason : null,
           },
   };
-  const { count } =
+  // asAdmin names the admin for the status tracker (migration 083).
+  const { count } = await asAdmin(
+    adminId,
     subject === "maths"
-      ? await prisma.gsMathsQuestion.updateMany(args)
+      ? prisma.gsMathsQuestion.updateMany(args)
       : subject === "vr"
-      ? await prisma.gsVrQuestion.updateMany(args)
-      : await prisma.gsNvrQuestion.updateMany(args);
-  // Students see only approved Non-Verbal questions, so the cached level and
+      ? prisma.gsVrQuestion.updateMany(args)
+      : prisma.gsNvrQuestion.updateMany(args)
+  );
+  // Students see only published Non-Verbal questions, so the cached level and
   // topic lists must pick up the change now rather than at 03:00.
   if (count && subject === "nvr") clearBankCache("nvr-");
   return count;

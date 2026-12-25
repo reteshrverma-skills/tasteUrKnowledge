@@ -1,15 +1,17 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getSessionOrThrow } from "@/lib/auth";
+import { asAdmin } from "@/lib/status-tracker";
 import { DIFFICULTY_ORDER, canonicalLevel } from "@/lib/student";
 
 const compInclude = {
   questions: { orderBy: { id: "asc" } },
 } as const;
 
-async function requireAdmin() {
+/** The admin's id, or null when this is not an admin. */
+async function requireAdmin(): Promise<number | null> {
   const session = await getSessionOrThrow();
-  return session.userType === "ADMIN";
+  return session.userType === "ADMIN" ? session.userId : null;
 }
 
 /** Returns the comprehension id, or null when the segment is not a number. */
@@ -23,7 +25,7 @@ export async function GET(
   { params }: { params: Promise<{ compId: string }> }
 ) {
   try {
-    if (!(await requireAdmin())) {
+    if ((await requireAdmin()) === null) {
       return NextResponse.json({ error: "Forbidden" }, { status: 403 });
     }
 
@@ -61,7 +63,8 @@ export async function PATCH(
   { params }: { params: Promise<{ compId: string }> }
 ) {
   try {
-    if (!(await requireAdmin())) {
+    const adminId = await requireAdmin();
+    if (adminId === null) {
       return NextResponse.json({ error: "Forbidden" }, { status: 403 });
     }
 
@@ -87,9 +90,20 @@ export async function PATCH(
       title?: string;
       story?: string;
       stage?: string;
-      /** true shows the passage to students, false hides it again. */
+      /**
+       * true approves the passage; false sends it back to draft. Publishing
+       * is on /api/admin/publish, and a published passage is changed back
+       * only by Return there.
+       */
       approved?: boolean;
     };
+
+    if (typeof approved === "boolean" && existing.status === "P") {
+      return NextResponse.json(
+        { error: "This passage is published. Return it from the Publish page first." },
+        { status: 409 }
+      );
+    }
 
     const level =
       stage === undefined || !stage.trim()
@@ -136,21 +150,27 @@ export async function PATCH(
       }
     }
 
-    const comp = await prisma.gsEnglishComp.update({
+    // asAdmin names the admin for the status tracker (migration 083).
+    const comp = await asAdmin(adminId, prisma.gsEnglishComp.update({
       where: { id },
       data: {
         ...(title !== undefined ? { label: title.trim() } : {}),
         ...(story !== undefined ? { compStory: story.trim() } : {}),
         ...(level !== undefined ? { stage: level || null } : {}),
+        // The flags are kept in step with the status (migration 085).
         ...(typeof approved === "boolean"
           ? {
+              status: approved ? "A" : "N",
+              statusReason: null,
               approvedByAdmin: approved,
               approvedByAdminDate: approved ? new Date() : null,
+              publishedByAdmin: false,
+              publishedByAdminDate: null,
             }
           : {}),
       },
       include: compInclude,
-    });
+    }));
 
     return NextResponse.json(comp);
   } catch (error) {
@@ -168,7 +188,7 @@ export async function DELETE(
   { params }: { params: Promise<{ compId: string }> }
 ) {
   try {
-    if (!(await requireAdmin())) {
+    if ((await requireAdmin()) === null) {
       return NextResponse.json({ error: "Forbidden" }, { status: 403 });
     }
 

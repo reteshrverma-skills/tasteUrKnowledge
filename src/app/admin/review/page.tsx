@@ -6,6 +6,7 @@ import { REPORT_SUBJECTS, reportSubjectFrom, type ReportSubject } from "@/lib/re
 import {
   REVIEW_PAGE_SIZE,
   REVIEW_STATUSES,
+  NVR_ONLY_STATUSES,
   reviewStatusFrom,
   reviewCounts,
   difficultyCounts,
@@ -140,7 +141,7 @@ export default async function AdminReviewPage({ searchParams }: { searchParams: 
         </form>
           <div className="flex flex-col items-end gap-2">
             <nav aria-label="Status" className="flex flex-wrap gap-2">
-              {REVIEW_STATUSES.map((st) => (
+              {REVIEW_STATUSES.filter((st) => subject === "nvr" || !NVR_ONLY_STATUSES.includes(st.key)).map((st) => (
                 <Link
                   key={st.key}
                   href={pageHref(subject, { ...filter, status: st.key })}
@@ -223,6 +224,7 @@ function QuestionCard({ q, subject }: { q: BankQuestion; subject: ReportSubject 
             <span className="chip bg-brand-tint text-brand">{q.difficultyLevel}</span>
           )}
           {q.status === "approved" && <span className="chip bg-good-tint text-good">✓ Approved</span>}
+          {q.status === "published" && <span className="chip bg-good text-white">● Published</span>}
           {q.status === "rejected" && <span className="chip bg-poor-tint text-poor">✗ Rejected</span>}
         </span>
       </div>

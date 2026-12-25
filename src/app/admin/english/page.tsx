@@ -27,8 +27,17 @@ interface Passage {
   stage: string | null;
   approvedByAdmin: boolean | null;
   approvedByAdminDate: string | null;
+  /** N draft, A approved, P published (students see P only), R rejected by Return on the Publish page (migration 085). */
+  status: string;
+  /** Why it was rejected (Return on the Publish page). */
+  statusReason: string | null;
   questions: Question[];
 }
+
+type PassageStatus = "draft" | "rejected" | "approved" | "published";
+
+const PASSAGE_LETTER: Record<string, PassageStatus> = { N: "draft", R: "rejected", A: "approved", P: "published" };
+const statusOf = (p: Passage): PassageStatus => PASSAGE_LETTER[p.status] ?? "draft";
 
 interface QuestionDraft {
   quest: string;
@@ -212,20 +221,17 @@ function PassageCard({
     }
   };
 
-  /** Approve shows the passage to students; unapprove hides it again. */
-  const setApproved = async (approved: boolean) => {
-    if (
-      !approved &&
-      !confirm(`Hide "${passage.label}" from students until it is approved again?`)
-    ) {
-      return;
-    }
+  /**
+   * Approve, or send back to draft. Publishing (showing it to students) and
+   * returning a published passage happen on the Publish page.
+   */
+  const setApproval = async (change: { approved: boolean }) => {
     setBusy(true);
     try {
       const response = await fetch(`/api/admin/comps/${passage.id}`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ approved }),
+        body: JSON.stringify(change),
       });
       if (!response.ok) {
         throw new Error(await readError(response, "Failed to update approval"));
@@ -306,7 +312,9 @@ function PassageCard({
     }
   };
 
-  const approved = Boolean(passage.approvedByAdmin);
+  const status = statusOf(passage);
+  const approved = status === "approved";
+  const published = status === "published";
 
   return (
     <li className="py-3">
@@ -338,10 +346,10 @@ function PassageCard({
           </button>
           <span
             className={`rounded-full px-2.5 py-0.5 text-xs font-medium ${
-              approved ? "bg-good-tint text-good" : "bg-fair-tint text-fair"
+              published ? "bg-good text-white" : approved ? "bg-good-tint text-good" : "bg-fair-tint text-fair"
             }`}
           >
-            {approved ? "Approved" : "Draft"}
+            {published ? "Published" : approved ? "Approved" : status === "rejected" ? "Rejected" : "Draft"}
           </span>
         </span>
       </div>
@@ -458,12 +466,17 @@ function PassageCard({
 
           {!editing && (
             <div className="flex flex-wrap items-center gap-2 border-t border-line pt-3">
-              {approved ? (
-                <button type="button" onClick={() => setApproved(false)} disabled={busy} className="btn-quiet px-4 py-2 text-sm">
+              {status === "rejected" && passage.statusReason && (
+                <p className="w-full text-sm text-poor whitespace-pre-line">Rejected: {passage.statusReason}</p>
+              )}
+              {published ? (
+                <span className="text-sm text-ink-soft">Published - return it from the Publish page to change its status.</span>
+              ) : approved ? (
+                <button type="button" onClick={() => setApproval({ approved: false })} disabled={busy} className="btn-quiet px-4 py-2 text-sm">
                   Back to draft
                 </button>
               ) : (
-                <button type="button" onClick={() => setApproved(true)} disabled={busy} className="btn-primary px-4 py-2 text-sm">
+                <button type="button" onClick={() => setApproval({ approved: true })} disabled={busy} className="btn-primary px-4 py-2 text-sm">
                   Approve
                 </button>
               )}
@@ -492,9 +505,9 @@ export default function EnglishAdminPage() {
   const [error, setError] = useState("");
 
   // The level whose passages are listed, picked from the chips at the top,
-  // and which of them: awaiting approval (Draft) or Approved.
+  // and which of them: awaiting approval (Draft), Approved, or Published.
   const [level, setLevel] = useState(LEVELS[0]);
-  const [status, setStatus] = useState<"draft" | "approved">("draft");
+  const [status, setStatus] = useState<PassageStatus>("draft");
 
   useEffect(() => {
     let active = true;
@@ -523,12 +536,11 @@ export default function EnglishAdminPage() {
     }
   };
 
-  const isApproved = (p: Passage) => Boolean(p.approvedByAdmin);
-  const matchesStatus = (p: Passage) => (status === "approved" ? isApproved(p) : !isApproved(p));
+  const matchesStatus = (p: Passage) => statusOf(p) === status;
   const atLevel = (p: Passage, l: string) => p.stage?.toLowerCase() === l.toLowerCase();
   // Counts like Story Cloze: each stage's total (draft + approved), each status within the chosen stage.
   const stageCount = (l: string) => passages.filter((p) => atLevel(p, l)).length;
-  const statusCount = (approved: boolean) => passages.filter((p) => atLevel(p, level) && isApproved(p) === approved).length;
+  const statusCount = (s: PassageStatus) => passages.filter((p) => atLevel(p, level) && statusOf(p) === s).length;
   const levelPassages = passages.filter((p) => atLevel(p, level) && matchesStatus(p));
 
   return (
@@ -579,9 +591,11 @@ export default function EnglishAdminPage() {
           </div>
           <div className="flex flex-wrap gap-2">
             {([
-              ["draft", "Draft", false],
-              ["approved", "Approved", true],
-            ] as const).map(([key, label, approved]) => (
+              ["draft", "Draft"],
+              ["approved", "Approved"],
+              ["published", "Published"],
+              ["rejected", "Rejected"],
+            ] as const).map(([key, label]) => (
               <button
                 key={key}
                 type="button"
@@ -592,7 +606,7 @@ export default function EnglishAdminPage() {
                 }`}
               >
                 {label}
-                {!loadingPassages && <span className="ml-1 tabular">({statusCount(approved)})</span>}
+                {!loadingPassages && <span className="ml-1 tabular">({statusCount(key)})</span>}
               </button>
             ))}
           </div>
@@ -604,7 +618,7 @@ export default function EnglishAdminPage() {
             <p className="text-sm text-ink-soft">Loading...</p>
           ) : levelPassages.length === 0 ? (
             <p className="text-sm text-ink-soft">
-              No {status === "approved" ? "approved" : "draft"} {level} passages.
+              No {status} {level} passages.
             </p>
           ) : (
             <ul className="divide-y divide-line">

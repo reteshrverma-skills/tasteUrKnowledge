@@ -5,11 +5,13 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { segmentsOf } from "@/lib/story-cloze-rules";
 
-type Status = "draft" | "approved" | "rejected";
+type Status = "draft" | "approved" | "rejected" | "published";
+type Settable = "draft" | "approved" | "rejected";
 
 const STATUS: Record<Status, { label: string; cls: string }> = {
   draft: { label: "Draft", cls: "bg-fair-tint text-fair" },
   approved: { label: "Approved", cls: "bg-good-tint text-good" },
+  published: { label: "Published", cls: "bg-good text-white" },
   rejected: { label: "Rejected", cls: "bg-poor-tint text-poor" },
 };
 
@@ -32,12 +34,12 @@ export function StoryRow({ s }: { s: StoryRowData }) {
   const router = useRouter();
   const [open, setOpen] = useState(false);
   const [reason, setReason] = useState("");
-  const [busy, setBusy] = useState<Status | null>(null);
+  const [busy, setBusy] = useState<Settable | null>(null);
   const [error, setError] = useState("");
   const status = (s.status as Status) in STATUS ? (s.status as Status) : "draft";
   const answers = new Map(s.blanks.map((b) => [b.blankNo, b.answer]));
 
-  async function setStatus(next: Status) {
+  async function setStatus(next: Settable) {
     setBusy(next);
     setError("");
     try {
@@ -123,17 +125,21 @@ export function StoryRow({ s }: { s: StoryRowData }) {
           )}
 
           <div className="flex flex-wrap items-center gap-2 border-t border-line pt-3">
-            {status !== "approved" && (
+            {/* Live for students: only Return on the Publish page takes it back. */}
+            {status === "published" && (
+              <span className="text-sm text-ink-soft">Published - return it from the Publish page to change it.</span>
+            )}
+            {status !== "approved" && status !== "published" && (
               <button type="button" onClick={() => setStatus("approved")} disabled={busy !== null} className="btn-primary px-4 py-2 text-sm">
                 {busy === "approved" ? "Approving…" : "Approve"}
               </button>
             )}
-            {status !== "draft" && (
+            {status !== "draft" && status !== "published" && (
               <button type="button" onClick={() => setStatus("draft")} disabled={busy !== null} className="btn-quiet px-4 py-2 text-sm">
                 {busy === "draft" ? "Moving…" : "Back to draft"}
               </button>
             )}
-            {status !== "rejected" && (
+            {status !== "rejected" && status !== "published" && (
               <span className="flex flex-wrap gap-2">
                 <input
                   value={reason}

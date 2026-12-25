@@ -41,7 +41,7 @@ export async function POST(
         label: true,
         yearName: true,
         stage: true,
-        approvedByAdmin: true,
+        status: true,
         programmeCode: true,
       },
     });
@@ -56,7 +56,7 @@ export async function POST(
     if (
       !comp ||
       (!isAdmin &&
-        ((!comp.approvedByAdmin && !reviewer) || comp.programmeCode !== session.programme))
+        ((comp.status !== "P" && !reviewer) || comp.programmeCode !== session.programme))
     ) {
       return NextResponse.json(
         { error: "Comprehension not found" },

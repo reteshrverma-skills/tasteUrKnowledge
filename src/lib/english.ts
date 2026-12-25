@@ -39,10 +39,11 @@ export function compWhere(yearName?: string | null, subjectName?: string | null)
 }
 
 /**
- * Only comprehensions an admin has approved reach students. Past results on
- * a comprehension later unapproved stay visible in reports and reviews.
+ * Only comprehensions an admin has approved and then published (status P,
+ * migration 085) reach students. Past results on a comprehension later
+ * returned stay visible in reports and reviews.
  */
-export const APPROVED_COMP = { approvedByAdmin: true } as const;
+export const APPROVED_COMP = { status: "P" } as const;
 
 /** The approval filter for a student's lists: none for a Reviewer, who tests passages before approval. */
 export function compApproval(reviewer: boolean) {

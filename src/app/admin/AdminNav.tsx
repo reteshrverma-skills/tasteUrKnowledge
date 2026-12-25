@@ -5,7 +5,7 @@ import { ADMIN_MENU, ProfileMenu } from "@/components/ProfileMenu";
 
 /**
  * The bar every admin screen shares, styled like the parent top bar: brand on
- * the left; Home, Subjects (which leads to Review), Mock tests, Reported questions, Statistics and the profile
+ * the left; Home, Subjects (which leads to Review), Publish, Mock tests, Reported questions, Statistics and the profile
  * menu (every other admin tool, and Log out) on the right.
  *
  * Rendered once by the admin layout, so it stays in place (no flicker) while
@@ -24,6 +24,9 @@ export function AdminNav() {
           </NavLink>
           <NavLink href="/admin/subjects" label="Subjects" match="/admin/subjects" alsoMatch="/admin/review">
             <path d="M4 5.5C6 4.5 9 4.5 12 6c3-1.5 6-1.5 8-.5v13c-2-1-5-1-8 .5-3-1.5-6-1.5-8-.5v-13ZM12 6v13" />
+          </NavLink>
+          <NavLink href="/admin/publish" label="Publish" match="/admin/publish">
+            <path d="M12 16V4M7 9l5-5 5 5M5 20h14" />
           </NavLink>
           <NavLink href="/admin/mock-tests" label="Mock tests" match="/admin/mock-tests">
             <rect x="5" y="3.5" width="14" height="17" rx="2" />

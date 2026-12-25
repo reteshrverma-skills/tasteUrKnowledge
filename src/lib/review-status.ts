@@ -3,12 +3,21 @@
  * browser - kept apart from question-review.ts, which loads the database.
  */
 
-/** Where a question stands: not looked at yet, approved, or rejected. */
+/**
+ * Where a question stands: not looked at yet, approved, published (live for
+ * students), or rejected - also what Return on /admin/publish sets, with its
+ * reason. Published is Non-Verbal only for now; publishing happens on
+ * /admin/publish.
+ */
 export const REVIEW_STATUSES = [
   { key: "todo", label: "To review" },
   { key: "approved", label: "Approved" },
+  { key: "published", label: "Published" },
   { key: "rejected", label: "Rejected" },
 ] as const;
+
+/** Statuses only Non-Verbal has for now. */
+export const NVR_ONLY_STATUSES: readonly ReviewStatus[] = ["published"];
 export type ReviewStatus = (typeof REVIEW_STATUSES)[number]["key"];
 
 export function reviewStatusFrom(value: unknown): ReviewStatus | null {

@@ -51,12 +51,12 @@ export interface NvrTopicGroup {
 }
 
 /**
- * Students only ever see Non-Verbal questions an admin has approved
- * (status A, migration 075): the levels, topics, counts and draws below all
- * filter on it. Marking a finished round does not, so a question un-approved
- * mid-round is still marked.
+ * Students only ever see Non-Verbal questions an admin has published
+ * (status P, migration 081 - approved first, then published): the levels,
+ * topics, counts and draws below all filter on it. Marking a finished round
+ * does not, so a question unpublished mid-round is still marked.
  */
-export const NVR_APPROVED = { status: "A" } as const;
+export const NVR_APPROVED = { status: "P" } as const;
 
 /** The approval filter: none for a Reviewer, who tests questions before approval. */
 export function nvrApproval(reviewer: boolean) {
