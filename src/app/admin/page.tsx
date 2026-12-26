@@ -3,11 +3,13 @@ import { redirect } from "next/navigation";
 import { getSession } from "@/lib/auth";
 import { programmeOf } from "@/lib/programme";
 import { openReportCounts } from "@/lib/reported-questions";
+import { readyCounts } from "@/lib/publish";
 import { ADMIN_MENU } from "@/components/ProfileMenu";
 import { SidePanel, WelcomeCard } from "@/app/dashboard/StudentHome";
 import { RefreshQuestionBank } from "./RefreshQuestionBank";
 
 const REPORTED_HREF = "/admin/reported-questions";
+const PUBLISH_HREF = "/admin/publish";
 
 /**
  * Where an admin lands after logging in, laid out like the parent dashboard:
@@ -15,6 +17,14 @@ const REPORTED_HREF = "/admin/reported-questions";
  * account tools on the left and the content tools on the right.
  */
 const TOOLS = [
+  {
+    href: PUBLISH_HREF,
+    title: "Publish",
+    blurb:
+      "Approved Non-Verbal, Verbal, Comprehension and Story Cloze content: publish it to students, or return it with a reason",
+    letter: "P",
+    tone: "bg-good",
+  },
   {
     href: "/admin/english",
     title: "English Comprehension",
@@ -33,7 +43,7 @@ const TOOLS = [
   {
     href: "/admin/story-cloze",
     title: "Story Cloze",
-    blurb: "Stories with blanks and a word bank: write one or draft it with Claude, then approve it",
+    blurb: "Stories with blanks and a word bank: write one or draft it with Claude, approve it, then publish it",
     letter: "S",
     tone: "bg-starter",
   },
@@ -78,8 +88,12 @@ export default async function AdminPage() {
   const session = await getSession();
   if (!session || session.userType !== "ADMIN") redirect("/login");
 
-  const reported = await openReportCounts(programmeOf(session));
+  const [reported, ready] = await Promise.all([
+    openReportCounts(programmeOf(session)),
+    readyCounts(programmeOf(session)),
+  ]);
   const toReview = reported.maths + reported.vr + reported.nvr;
+  const toPublish = ready.nvr + ready.vr + ready.comp + ready.story;
 
   return (
     // Under the layout's profile banner: account shortcuts left, content tools right.
@@ -126,6 +140,9 @@ export default async function AdminPage() {
                   {tool.title}
                   {tool.href === REPORTED_HREF && toReview > 0 && (
                     <span className="chip ml-2 bg-poor-tint text-poor">{toReview} to review</span>
+                  )}
+                  {tool.href === PUBLISH_HREF && toPublish > 0 && (
+                    <span className="chip ml-2 bg-good-tint text-good">{toPublish.toLocaleString()} ready</span>
                   )}
                 </span>
                 <span className="block text-sm text-ink-soft mt-0.5">{tool.blurb}</span>
