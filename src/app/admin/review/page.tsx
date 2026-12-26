@@ -7,6 +7,7 @@ import {
   REVIEW_PAGE_SIZE,
   REVIEW_STATUSES,
   NVR_ONLY_STATUSES,
+  PUBLISHED_BANKS,
   reviewStatusFrom,
   reviewCounts,
   difficultyCounts,
@@ -141,7 +142,7 @@ export default async function AdminReviewPage({ searchParams }: { searchParams: 
         </form>
           <div className="flex flex-col items-end gap-2">
             <nav aria-label="Status" className="flex flex-wrap gap-2">
-              {REVIEW_STATUSES.filter((st) => subject === "nvr" || !NVR_ONLY_STATUSES.includes(st.key)).map((st) => (
+              {REVIEW_STATUSES.filter((st) => PUBLISHED_BANKS.includes(subject) || !NVR_ONLY_STATUSES.includes(st.key)).map((st) => (
                 <Link
                   key={st.key}
                   href={pageHref(subject, { ...filter, status: st.key })}

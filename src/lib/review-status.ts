@@ -6,7 +6,7 @@
 /**
  * Where a question stands: not looked at yet, approved, published (live for
  * students), or rejected - also what Return on /admin/publish sets, with its
- * reason. Published is Non-Verbal only for now; publishing happens on
+ * reason. Published is Non-Verbal and Verbal only for now; publishing happens on
  * /admin/publish.
  */
 export const REVIEW_STATUSES = [
@@ -16,8 +16,11 @@ export const REVIEW_STATUSES = [
   { key: "rejected", label: "Rejected" },
 ] as const;
 
-/** Statuses only Non-Verbal has for now. */
+/** Statuses only the PUBLISHED_BANKS have. */
 export const NVR_ONLY_STATUSES: readonly ReviewStatus[] = ["published"];
+
+/** Banks that have the Published step (/admin/publish); Maths does not yet. */
+export const PUBLISHED_BANKS: readonly string[] = ["nvr", "vr"];
 export type ReviewStatus = (typeof REVIEW_STATUSES)[number]["key"];
 
 export function reviewStatusFrom(value: unknown): ReviewStatus | null {

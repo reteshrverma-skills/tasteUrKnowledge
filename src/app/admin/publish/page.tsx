@@ -34,7 +34,7 @@ function pageHref(subject: PublishSubject, view: PublishView, stage: string | nu
 }
 
 /**
- * Admin: approved Non-Verbal questions, comprehensions and Story Cloze
+ * Admin: approved Non-Verbal and Verbal questions, comprehensions and Story Cloze
  * stories, one subject at a time. Publish shows an approved item to students;
  * Return (with a reason) sends an approved or published item back to review.
  */
@@ -168,7 +168,7 @@ function StoryWithAnswers({ markup }: { markup: string }) {
 function ItemCard({ item, subject, view }: { item: PublishItem; subject: PublishSubject; view: PublishView }) {
   return (
     <article className="card p-5 space-y-4">
-      {item.kind === "nvr" ? (
+      {item.kind === "nvr" || item.kind === "vr" ? (
         <>
           <div className="flex items-start justify-between gap-3">
             <p className="text-sm text-ink-soft">
@@ -176,7 +176,7 @@ function ItemCard({ item, subject, view }: { item: PublishItem; subject: Publish
             </p>
             <span className="chip bg-ground text-ink border-line-strong">ID {item.id}</span>
           </div>
-          <ReportedQuestionBody q={item.question} subject="nvr" />
+          <ReportedQuestionBody q={item.question} subject={item.kind} />
         </>
       ) : (
         <>

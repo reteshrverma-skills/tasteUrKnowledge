@@ -6,7 +6,7 @@ import { programmeOf } from "@/lib/programme";
 import { SUBJECT_ORDER, compApproval } from "@/lib/english";
 import { MATHS_SUBJECT_NAME } from "@/lib/maths";
 import { NVR_SUBJECT_NAME, nvrApproval } from "@/lib/nvr";
-import { isVrSubject } from "@/lib/vr";
+import { isVrSubject, vrApproval } from "@/lib/vr";
 import { pupilSchoolFor } from "@/lib/school-logo";
 import { openFocusTopics, type FocusTopic } from "@/lib/focus";
 import { answerCounts } from "@/lib/answer-counts";
@@ -60,7 +60,8 @@ export const loadGrammarHome = cache(async (session: Session | null) => {
     prisma.gsMathsQuestion.count({ where: { programmeCode: programme } }),
     // Non-Verbal counts only published questions - all students can open.
     prisma.gsNvrQuestion.count({ where: { programmeCode: programme, ...nvrApproval(reviewer) } }),
-    prisma.gsVrQuestion.count({ where: { programmeCode: programme } }),
+    // Verbal likewise counts only published questions.
+    prisma.gsVrQuestion.count({ where: { programmeCode: programme, ...vrApproval(reviewer) } }),
     // Published Story Cloze stories, shown on the English card beside its comprehensions.
     prisma.gsStoryCloze.count({ where: { programmeCode: programme, ...(reviewer ? {} : { status: "P" }) } }),
     // What a parent has asked this child to work on.

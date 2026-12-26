@@ -59,7 +59,7 @@ export default async function AdminSubjectsPage() {
     counts: [
       { label: "To review", value: c.todo, cls: "bg-ground text-ink-soft" },
       { label: "Approved", value: c.approved, cls: "bg-good-tint text-good" },
-      ...(key === "nvr" ? [{ label: "Published", value: c.published, cls: "bg-good text-white" }] : []),
+      ...(key !== "maths" ? [{ label: "Published", value: c.published, cls: "bg-good text-white" }] : []),
       { label: "Rejected", value: c.rejected, cls: "bg-poor-tint text-poor" },
     ] as Count[],
     actions: [

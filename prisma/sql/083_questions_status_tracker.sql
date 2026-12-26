@@ -40,8 +40,6 @@ CREATE TABLE IF NOT EXISTS public."gsQuestionsStatusTracker" (
 
 CREATE INDEX IF NOT EXISTS "gsQuestionsStatusTracker_table_question_idx"
     ON public."gsQuestionsStatusTracker" ("subjectTableName", "questionsId", "dateNtime");
-CREATE INDEX IF NOT EXISTS "gsQuestionsStatusTracker_table_status_idx"
-    ON public."gsQuestionsStatusTracker" ("subjectTableName", "status", "dateNtime");
 
 -- Append-only -------------------------------------------------------------------
 CREATE OR REPLACE FUNCTION public."gsQuestionsStatusTracker_append_only"() RETURNS trigger

@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getSessionOrThrow } from "@/lib/auth";
+import { getSessionOrThrow, isReviewer } from "@/lib/auth";
 import { allowedLevels, canAccessLevel, randomVrRound } from "@/lib/vr";
 
 /**
@@ -31,7 +31,7 @@ export async function GET(request: NextRequest) {
       );
     }
 
-    const questions = await randomVrRound(session.programme, level, topic, subTopic);
+    const questions = await randomVrRound(session.programme, level, topic, subTopic, await isReviewer(session));
     if (questions.length === 0) {
       return NextResponse.json(
         { error: "No questions for that selection and difficulty" },

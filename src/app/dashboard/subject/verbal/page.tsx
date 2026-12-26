@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { levelButtonStyle } from "@/lib/level-style";
 import { LevelChoice } from "../LevelIcon";
-import { getSession } from "@/lib/auth";
+import { getSession, isReviewer } from "@/lib/auth";
 import { programmeOf } from "@/lib/programme";
 import { scoreStyle, type TestScore } from "@/lib/student";
 import {
@@ -47,11 +47,12 @@ export default async function VerbalPage({
 
   // Only levels that have questions AND that this student is allowed to open.
   // Round sizes come from the admin's Easy / Medium / Hard mix.
-  const mixes = await questionMixes();
+  // A Reviewer also sees questions not yet published, to test them.
+  const [mixes, reviewer] = await Promise.all([questionMixes(), isReviewer(session)]);
   const [access, bankLevels, levelCounts] = await Promise.all([
     allowedLevels(session),
-    availableVrLevels(programme),
-    vrLevelCounts(programme),
+    availableVrLevels(programme, reviewer),
+    vrLevelCounts(programme, reviewer),
   ]);
   const levels = bankLevels.filter((level) => canAccessLevel(access, level));
 
@@ -62,7 +63,7 @@ export default async function VerbalPage({
     levels[0];
 
   const [topics, attempts] = await Promise.all([
-    activeLevel ? vrTopicsForLevel(programme, activeLevel) : [],
+    activeLevel ? vrTopicsForLevel(programme, activeLevel, reviewer) : [],
     attemptsPromise,
   ]);
 

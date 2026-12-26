@@ -6,8 +6,8 @@ import { questionContents, type QuestionContent } from "@/lib/reported-questions
 import { toMarkup } from "@/lib/story-cloze-rules";
 
 /**
- * The Publish screen (/admin/publish): approved Non-Verbal questions,
- * comprehensions and Story Cloze stories wait here until an admin publishes
+ * The Publish screen (/admin/publish): approved Non-Verbal and Verbal
+ * questions, comprehensions and Story Cloze stories wait here until an admin publishes
  * them (status A -> P, which students see) or returns them with a reason
  * (A or P -> R, rejected, with the reason on the row). Every table keeps its own current status
  * (migration 085); the status tracker records the history through its
@@ -16,6 +16,7 @@ import { toMarkup } from "@/lib/story-cloze-rules";
 
 export const PUBLISH_SUBJECTS = [
   { key: "nvr", label: "Non-Verbal" },
+  { key: "vr", label: "Verbal" },
   { key: "comp", label: "Comprehension" },
   { key: "story", label: "Story Cloze" },
 ] as const;
@@ -48,6 +49,8 @@ export async function publishCounts(
     const where = whereOf(programme, VIEW_LETTER[view], stage);
     return subject === "nvr"
       ? prisma.gsNvrQuestion.count({ where })
+      : subject === "vr"
+      ? prisma.gsVrQuestion.count({ where })
       : subject === "comp"
       ? prisma.gsEnglishComp.count({ where: { ...where, ...ENGLISH } })
       : prisma.gsStoryCloze.count({ where });
@@ -58,12 +61,13 @@ export async function publishCounts(
 
 /** Items ready to publish in each subject, for the subject chips. */
 export async function readyCounts(programme: string): Promise<Record<PublishSubject, number>> {
-  const [nvr, comp, story] = await Promise.all([
+  const [nvr, vr, comp, story] = await Promise.all([
     prisma.gsNvrQuestion.count({ where: whereOf(programme, "A", null) }),
+    prisma.gsVrQuestion.count({ where: whereOf(programme, "A", null) }),
     prisma.gsEnglishComp.count({ where: { ...whereOf(programme, "A", null), ...ENGLISH } }),
     prisma.gsStoryCloze.count({ where: whereOf(programme, "A", null) }),
   ]);
-  return { nvr, comp, story };
+  return { nvr, vr, comp, story };
 }
 
 /** The stages that have anything approved or published, in ladder order. */
@@ -72,6 +76,9 @@ export async function publishStages(subject: PublishSubject, programme: string):
   let rows: { stage: string | null }[];
   if (subject === "nvr") {
     const r = await prisma.gsNvrQuestion.groupBy({ by: ["stage"], where });
+    rows = r;
+  } else if (subject === "vr") {
+    const r = await prisma.gsVrQuestion.groupBy({ by: ["stage"], where });
     rows = r;
   } else if (subject === "comp") {
     const r = await prisma.gsEnglishComp.groupBy({ by: ["stage"], where: { ...where, ...ENGLISH } });
@@ -85,6 +92,7 @@ export async function publishStages(subject: PublishSubject, programme: string):
 
 export type PublishItem =
   | { kind: "nvr"; id: number; question: QuestionContent }
+  | { kind: "vr"; id: number; question: QuestionContent }
   | { kind: "comp"; id: number; title: string; stage: string | null; story: string; questionCount: number }
   | { kind: "story"; id: number; title: string; stage: string; markup: string; blankCount: number };
 
@@ -99,10 +107,13 @@ export async function publishItems(
   const where = whereOf(programme, VIEW_LETTER[view], stage);
   const paging = { orderBy: { id: "asc" as const }, skip: (page - 1) * PUBLISH_PAGE_SIZE, take: PUBLISH_PAGE_SIZE };
 
-  if (subject === "nvr") {
-    const rows = await prisma.gsNvrQuestion.findMany({ where, ...paging, select: { id: true } });
-    const contents = await questionContents("nvr", rows.map((r) => r.id));
-    return contents.map((q) => ({ kind: "nvr", id: q.id, question: q }));
+  if (subject === "nvr" || subject === "vr") {
+    const rows =
+      subject === "nvr"
+        ? await prisma.gsNvrQuestion.findMany({ where, ...paging, select: { id: true } })
+        : await prisma.gsVrQuestion.findMany({ where, ...paging, select: { id: true } });
+    const contents = await questionContents(subject, rows.map((r) => r.id));
+    return contents.map((q): PublishItem => (subject === "nvr" ? { kind: "nvr", id: q.id, question: q } : { kind: "vr", id: q.id, question: q }));
   }
   if (subject === "comp") {
     const rows = await prisma.gsEnglishComp.findMany({
@@ -134,9 +145,9 @@ export async function publishItems(
   }));
 }
 
-/** Students' cached Non-Verbal levels and topics must see the change now. */
+/** Students' cached Non-Verbal / Verbal levels and topics must see the change now. */
 function afterChange(subject: PublishSubject, count: number) {
-  if (count && subject === "nvr") clearBankCache("nvr-");
+  if (count && (subject === "nvr" || subject === "vr")) clearBankCache(`${subject}-`);
 }
 
 /**
@@ -154,6 +165,8 @@ export async function publishItem(
     adminId,
     subject === "nvr"
       ? prisma.gsNvrQuestion.updateMany({ where, data: { status: "P" } })
+      : subject === "vr"
+      ? prisma.gsVrQuestion.updateMany({ where, data: { status: "P" } })
       : subject === "comp"
       ? prisma.gsEnglishComp.updateMany({
           where,
@@ -179,13 +192,13 @@ export async function returnItem(
   reason: string
 ): Promise<number> {
   const where = { id: BigInt(id), programmeCode: programme, status: { in: ["A", "P"] } };
+  const bankReject = { status: "R", adminRejectReason: reason, adminReviewedAt: new Date(), adminReviewedBy: BigInt(adminId) };
   const { count } = await asAdmin(
     adminId,
     subject === "nvr"
-      ? prisma.gsNvrQuestion.updateMany({
-          where,
-          data: { status: "R", adminRejectReason: reason, adminReviewedAt: new Date(), adminReviewedBy: BigInt(adminId) },
-        })
+      ? prisma.gsNvrQuestion.updateMany({ where, data: bankReject })
+      : subject === "vr"
+      ? prisma.gsVrQuestion.updateMany({ where, data: bankReject })
       : subject === "comp"
       ? prisma.gsEnglishComp.updateMany({
           where,

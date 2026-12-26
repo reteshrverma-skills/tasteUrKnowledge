@@ -48,7 +48,7 @@ const RECENT_DUELS = 5;
 
 const OPTION_LETTERS = ["A", "B", "C", "D", "E"] as const;
 
-/** The approved Synonyms and Antonyms questions of one programme. */
+/** The published Synonyms and Antonyms questions of one programme. */
 function poolWhere(programme: string, stage?: string): Prisma.GsVrQuestionWhereInput {
   return {
     programmeCode: programme,
@@ -60,8 +60,8 @@ function poolWhere(programme: string, stage?: string): Prisma.GsVrQuestionWhereI
       { subTopic: { startsWith: "synonym", mode: "insensitive" } },
       { subTopic: { startsWith: "antonym", mode: "insensitive" } },
     ],
-    // Approved only (migration 075).
-    status: "A",
+    // Published only (migration 088), as in Verbal practice.
+    status: "P",
   };
 }
 

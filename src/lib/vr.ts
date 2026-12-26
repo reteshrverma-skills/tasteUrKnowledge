@@ -62,13 +62,26 @@ export interface VrTopicGroup {
   count: number;
 }
 
-/** Every difficulty on the ladder that actually has questions behind it. */
+/**
+ * Students only ever see Verbal questions an admin has published (status P,
+ * migration 088 - approved first, then published on /admin/publish): the
+ * levels, topics, counts and draws below all filter on it. Marking a finished
+ * round does not, so a question returned mid-round is still marked.
+ */
+export const VR_PUBLISHED = { status: "P" } as const;
+
+/** The publish filter: none for a Reviewer, who tests questions before they are published. */
+export function vrApproval(reviewer: boolean) {
+  return reviewer ? {} : VR_PUBLISHED;
+}
+
+/** Every difficulty on the ladder that actually has published questions behind it. */
 export const availableVrLevels = cachedUntilFlush(
   "vr-levels",
-  async (programme: string): Promise<string[]> => {
+  async (programme: string, reviewer: boolean): Promise<string[]> => {
     const rows = await prisma.gsVrQuestion.groupBy({
       by: ["stage"],
-      where: { programmeCode: programme },
+      where: { programmeCode: programme, ...vrApproval(reviewer) },
       _count: { _all: true },
     });
     return sortDifficulties(rows.map((row) => row.stage));
@@ -78,10 +91,10 @@ export const availableVrLevels = cachedUntilFlush(
 /** How many questions each stage has, keyed by lower-case stage name. */
 export const vrLevelCounts = cachedUntilFlush(
   "vr-level-counts",
-  async (programme: string): Promise<Record<string, number>> => {
+  async (programme: string, reviewer: boolean): Promise<Record<string, number>> => {
     const rows = await prisma.gsVrQuestion.groupBy({
       by: ["stage"],
-      where: { programmeCode: programme },
+      where: { programmeCode: programme, ...vrApproval(reviewer) },
       _count: { _all: true },
     });
     const out: Record<string, number> = {};
@@ -95,11 +108,12 @@ export const vrLevelCounts = cachedUntilFlush(
 /** Subtopics at one difficulty, grouped under their topic. */
 export const vrTopicsForLevel = cachedUntilFlush(
   "vr-topics",
-  async (programme: string, level: string): Promise<VrTopicGroup[]> => {
+  async (programme: string, level: string, reviewer: boolean): Promise<VrTopicGroup[]> => {
     const rows = await prisma.gsVrQuestion.groupBy({
       by: ["topic", "subTopic"],
       where: {
         programmeCode: programme,
+        ...vrApproval(reviewer),
         stage: { equals: level, mode: "insensitive" },
       },
       _count: { _all: true },
@@ -133,11 +147,13 @@ export async function randomVrRound(
   programme: string,
   level: string,
   topic: string | null,
-  subTopic: string | null
+  subTopic: string | null,
+  reviewer = false
 ) {
   const rows = await prisma.gsVrQuestion.findMany({
     where: {
       programmeCode: programme,
+      ...vrApproval(reviewer),
       stage: { equals: level, mode: "insensitive" },
       ...(subTopic
         ? { subTopic: { equals: subTopic, mode: "insensitive" } }
