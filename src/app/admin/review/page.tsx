@@ -20,11 +20,12 @@ import { ReportedQuestionBody } from "@/components/ReportedQuestionBody";
 import { AnswerGif } from "@/app/dashboard/subject/AnswerGif";
 import { QuestionReviewActions } from "./QuestionReviewActions";
 
-type Params = { subject?: string; status?: string; stage?: string; topic?: string; subTopic?: string; page?: string };
+type Params = { subject?: string; status?: string; stage?: string; topic?: string; subTopic?: string; id?: string; page?: string };
 
 function pageHref(subject: ReportSubject, f: ReviewFilter, page = 1) {
   const q = new URLSearchParams({ subject });
   if (f.status !== "todo") q.set("status", f.status);
+  if (f.id) q.set("id", String(f.id));
   if (f.stage) q.set("stage", f.stage);
   if (f.topic) q.set("topic", f.topic);
   if (f.subTopic) q.set("subTopic", f.subTopic);
@@ -49,20 +50,27 @@ export default async function AdminReviewPage({ searchParams }: { searchParams: 
   const programme = programmeOf(session);
   const subject = reportSubjectFrom(params.subject) ?? "maths";
 
+  // A question id searches that one question, whatever its stage, topic or status.
+  const idText = params.id?.trim() ?? "";
+  const id = /^\d{1,15}$/.test(idText) ? Number(idText) : null;
+
   const { stages, topics: allTopics } = await reviewFilterOptions(subject, programme, null);
-  const stage = params.stage && stages.includes(params.stage) ? params.stage : null;
+  const stage = !id && params.stage && stages.includes(params.stage) ? params.stage : null;
   const { topics } = stage ? await reviewFilterOptions(subject, programme, stage) : { topics: allTopics };
-  const topic = params.topic && topics.includes(params.topic) ? params.topic : null;
+  const topic = !id && params.topic && topics.includes(params.topic) ? params.topic : null;
   const { subTopics } = await reviewFilterOptions(subject, programme, stage, topic);
-  const subTopic = params.subTopic && subTopics.includes(params.subTopic) ? params.subTopic : null;
-  // "reviewed" is the old address of the Approved tab.
-  const status = reviewStatusFrom(params.status) ?? (params.status === "reviewed" ? "approved" : "todo");
-  const filter: ReviewFilter = { status, stage, topic, subTopic };
+  const subTopic = !id && params.subTopic && subTopics.includes(params.subTopic) ? params.subTopic : null;
 
   const [counts, levels] = await Promise.all([
-    reviewCounts(subject, programme, { stage, topic, subTopic }),
-    difficultyCounts(subject, programme, { stage, topic, subTopic }),
+    reviewCounts(subject, programme, { stage, topic, subTopic, id }),
+    difficultyCounts(subject, programme, { stage, topic, subTopic, id }),
   ]);
+  // "reviewed" is the old address of the Approved tab. A searched id opens on its own tab.
+  const asked = reviewStatusFrom(params.status) ?? (params.status === "reviewed" ? "approved" : "todo");
+  const found = id ? REVIEW_STATUSES.find((st) => counts[st.key] > 0)?.key : undefined;
+  const status = found ?? asked;
+  const filter: ReviewFilter = { status, stage, topic, subTopic, id };
+
   const total = counts[status];
   const pages = Math.max(1, Math.ceil(total / REVIEW_PAGE_SIZE));
   const page = Math.min(Math.max(1, Number.parseInt(params.page ?? "1", 10) || 1), pages);
@@ -95,6 +103,18 @@ export default async function AdminReviewPage({ searchParams }: { searchParams: 
         <form action="/admin/review" method="get" className="flex flex-wrap items-end gap-3 mr-auto">
           <input type="hidden" name="subject" value={subject} />
           {status !== "todo" && <input type="hidden" name="status" value={status} />}
+          <label className="text-sm">
+            <span className="label">Question ID</span>
+            <input
+              type="search"
+              name="id"
+              inputMode="numeric"
+              pattern="[0-9]*"
+              defaultValue={idText}
+              placeholder="e.g. 1234"
+              className="field mt-1.5 w-32 tabular"
+            />
+          </label>
           <label className="text-sm">
             <span className="label">Stage</span>
             <select name="stage" defaultValue={stage ?? ""} className="field mt-1.5 min-w-40">
@@ -131,9 +151,9 @@ export default async function AdminReviewPage({ searchParams }: { searchParams: 
           <button type="submit" className="btn-quiet px-4 py-2 text-sm">
             Show
           </button>
-          {(stage || topic || subTopic) && (
+          {(stage || topic || subTopic || idText) && (
             <Link
-              href={pageHref(subject, { status, stage: null, topic: null, subTopic: null })}
+              href={pageHref(subject, { status: id ? "todo" : status, stage: null, topic: null, subTopic: null })}
               className="text-sm font-medium text-brand hover:underline pb-2"
             >
               Clear
@@ -174,7 +194,9 @@ export default async function AdminReviewPage({ searchParams }: { searchParams: 
 
       {questions.length === 0 ? (
         <div className="card p-12 text-center text-ink-soft">
-          {status === "todo"
+          {idText
+            ? `No ${REPORT_SUBJECTS.find((s) => s.key === subject)?.label} question with ID ${idText}.`
+            : status === "todo"
             ? "Every question here has been reviewed."
             : `No ${status} questions here yet.`}
         </div>

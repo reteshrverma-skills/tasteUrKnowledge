@@ -63,13 +63,6 @@ const TOOLS = [
     tone: "bg-challenger",
   },
   {
-    href: "/admin/nvr",
-    title: "Non-Verbal Reasoning",
-    blurb: "Browse questions by stage and topic, with their database IDs",
-    letter: "N",
-    tone: "bg-navigator",
-  },
-  {
     href: REPORTED_HREF,
     title: "Reported questions",
     blurb: "Review the questions students reported as unclear",

@@ -39,6 +39,8 @@ export interface ReviewFilter {
   stage: string | null;
   topic: string | null;
   subTopic: string | null;
+  /** One question by its database id; the other filters are then ignored. */
+  id?: number | null;
 }
 
 export interface BankQuestion extends QuestionContent {
@@ -61,6 +63,9 @@ const STATUS_WHERE = {
 } as const;
 
 function whereOf(programme: string, f: Partial<ReviewFilter>) {
+  if (f.id) {
+    return { programmeCode: programme, id: BigInt(f.id), ...(f.status ? STATUS_WHERE[f.status] : {}) };
+  }
   return {
     programmeCode: programme,
     ...(f.status ? STATUS_WHERE[f.status] : {}),
