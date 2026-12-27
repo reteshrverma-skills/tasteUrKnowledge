@@ -35,7 +35,9 @@ export const MAX_RETURN_REASON = 1000;
 
 const ENGLISH = { subjectName: { equals: "English", mode: "insensitive" as const } };
 
-function whereOf(programme: string, letter: string, stage: string | null) {
+/** A searched id finds that one item, whatever its stage. */
+function whereOf(programme: string, letter: string, stage: string | null, id: number | null = null) {
+  if (id) return { programmeCode: programme, status: letter, id: BigInt(id) };
   return { programmeCode: programme, status: letter, ...(stage ? { stage } : {}) };
 }
 
@@ -43,10 +45,11 @@ function whereOf(programme: string, letter: string, stage: string | null) {
 export async function publishCounts(
   subject: PublishSubject,
   programme: string,
-  stage: string | null
+  stage: string | null,
+  id: number | null = null
 ): Promise<Record<PublishView, number>> {
   const count = (view: PublishView) => {
-    const where = whereOf(programme, VIEW_LETTER[view], stage);
+    const where = whereOf(programme, VIEW_LETTER[view], stage, id);
     return subject === "nvr"
       ? prisma.gsNvrQuestion.count({ where })
       : subject === "vr"
@@ -102,9 +105,10 @@ export async function publishItems(
   programme: string,
   view: PublishView,
   stage: string | null,
-  page: number
+  page: number,
+  id: number | null = null
 ): Promise<PublishItem[]> {
-  const where = whereOf(programme, VIEW_LETTER[view], stage);
+  const where = whereOf(programme, VIEW_LETTER[view], stage, id);
   const paging = { orderBy: { id: "asc" as const }, skip: (page - 1) * PUBLISH_PAGE_SIZE, take: PUBLISH_PAGE_SIZE };
 
   if (subject === "nvr" || subject === "vr") {

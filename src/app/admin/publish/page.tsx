@@ -18,16 +18,17 @@ import {
 } from "@/lib/publish";
 import { PublishActions } from "./PublishActions";
 
-type Params = { subject?: string; view?: string; stage?: string; page?: string };
+type Params = { subject?: string; view?: string; stage?: string; id?: string; page?: string };
 
 const VIEWS: { key: PublishView; label: string }[] = [
   { key: "ready", label: "Ready to publish" },
   { key: "published", label: "Published" },
 ];
 
-function pageHref(subject: PublishSubject, view: PublishView, stage: string | null, page = 1) {
+function pageHref(subject: PublishSubject, view: PublishView, stage: string | null, page = 1, id: number | null = null) {
   const q = new URLSearchParams({ subject });
   if (view !== "ready") q.set("view", view);
+  if (id) q.set("id", String(id));
   if (stage) q.set("stage", stage);
   if (page > 1) q.set("page", String(page));
   return `/admin/publish?${q}`;
@@ -45,15 +46,20 @@ export default async function AdminPublishPage({ searchParams }: { searchParams:
   const params = await searchParams;
   const programme = programmeOf(session);
   const subject = publishSubjectFrom(params.subject) ?? "nvr";
-  const view: PublishView = params.view === "published" ? "published" : "ready";
+  // An id searches that one item, whatever its stage, and opens on its own tab.
+  const idText = params.id?.trim() ?? "";
+  const id = /^\d{1,15}$/.test(idText) ? Number(idText) : null;
   const stages = await publishStages(subject, programme);
-  const stage = params.stage && stages.includes(params.stage) ? params.stage : null;
+  const stage = !id && params.stage && stages.includes(params.stage) ? params.stage : null;
 
-  const [ready, counts] = await Promise.all([readyCounts(programme), publishCounts(subject, programme, stage)]);
+  const [ready, counts] = await Promise.all([readyCounts(programme), publishCounts(subject, programme, stage, id)]);
+  const asked: PublishView = params.view === "published" ? "published" : "ready";
+  const view: PublishView = id && !counts[asked] ? (counts.ready ? "ready" : counts.published ? "published" : asked) : asked;
   const total = counts[view];
   const pages = Math.max(1, Math.ceil(total / PUBLISH_PAGE_SIZE));
   const page = Math.min(Math.max(1, Number.parseInt(params.page ?? "1", 10) || 1), pages);
-  const items = await publishItems(subject, programme, view, stage, page);
+  const items = await publishItems(subject, programme, view, stage, page, id);
+  const subjectLabel = PUBLISH_SUBJECTS.find((s) => s.key === subject)?.label;
   const first = (page - 1) * PUBLISH_PAGE_SIZE + 1;
 
   const chip = (active: boolean) =>
@@ -81,11 +87,36 @@ export default async function AdminPublishPage({ searchParams }: { searchParams:
           ))}
         </nav>
         <div className="flex flex-wrap items-center justify-between gap-3">
+          <form action="/admin/publish" method="get" className="flex flex-wrap items-center gap-2">
+            <input type="hidden" name="subject" value={subject} />
+            {view !== "ready" && <input type="hidden" name="view" value={view} />}
+            <label className="sr-only" htmlFor="publish-id">
+              {subjectLabel} ID
+            </label>
+            <input
+              id="publish-id"
+              type="search"
+              name="id"
+              inputMode="numeric"
+              pattern="[0-9]*"
+              defaultValue={idText}
+              placeholder={`${subjectLabel} ID`}
+              className="field w-40 tabular"
+            />
+            <button type="submit" className="btn-quiet px-4 py-2 text-sm">
+              Search
+            </button>
+            {idText && (
+              <Link href={pageHref(subject, "ready", null)} className="text-sm font-medium text-brand hover:underline">
+                Clear
+              </Link>
+            )}
+          </form>
           <nav aria-label="Status" className="flex flex-wrap gap-2">
             {VIEWS.map((v) => (
               <Link
                 key={v.key}
-                href={pageHref(subject, v.key, stage)}
+                href={pageHref(subject, v.key, stage, 1, id)}
                 aria-current={v.key === view ? "page" : undefined}
                 className={chip(v.key === view)}
               >
@@ -93,7 +124,7 @@ export default async function AdminPublishPage({ searchParams }: { searchParams:
               </Link>
             ))}
           </nav>
-          {stages.length > 0 && (
+          {stages.length > 0 && !id && (
             <nav aria-label="Stage" className="flex flex-wrap gap-2">
               <Link href={pageHref(subject, view, null)} className={chip(!stage)}>
                 All stages
@@ -110,7 +141,9 @@ export default async function AdminPublishPage({ searchParams }: { searchParams:
 
       {items.length === 0 ? (
         <div className="card p-12 text-center text-ink-soft">
-          {view === "ready" ? "Nothing is waiting to be published here." : "Nothing is published here yet."}
+          {idText
+            ? `No approved or published ${subjectLabel} item with ID ${idText}. Items still in review are on the review pages.`
+            : view === "ready" ? "Nothing is waiting to be published here." : "Nothing is published here yet."}
         </div>
       ) : (
         <>

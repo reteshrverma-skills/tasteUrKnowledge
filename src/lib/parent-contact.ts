@@ -5,6 +5,8 @@ import { loginEmail } from "@/lib/login-email";
 export interface ParentContact {
   name: string;
   email: string;
+  /** How an email to them opens: "Dear Neeta," or, with no first name, "Dear Parent,". */
+  greeting: string;
 }
 
 /** What to select on a student's userProfile for parentContact below. */
@@ -44,5 +46,6 @@ export function parentContact(student: WithParent): ParentContact | null {
   if (!parent?.isActive) return null;
   // The contact email, as password resets use; else the one they sign in with.
   const email = loginEmail(parent.personalDetails?.emailAddress) ?? loginEmail(parent.email);
-  return email ? { name: displayName(parent), email } : null;
+  const first = parent.fName?.trim();
+  return email ? { name: displayName(parent), email, greeting: `Dear ${first || "Parent"},` } : null;
 }

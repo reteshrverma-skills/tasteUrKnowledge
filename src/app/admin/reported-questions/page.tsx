@@ -159,7 +159,7 @@ function QuestionCard({
                   rowId={r.rowId}
                   parent={r.parent}
                   mailSubject={reportEmailSubject(subject, q.id)}
-                  {...reportEmailParts(r.parent.name, r.child, reportEmailQuestion(subject, q, r.chosen))}
+                  {...reportEmailParts(r.parent.greeting, r.child, reportEmailQuestion(subject, q, r.chosen))}
                   maxLength={MAX_RESPONSE_LENGTH}
                 />
               )

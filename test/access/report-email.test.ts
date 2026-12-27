@@ -22,7 +22,7 @@ const report = {
   },
   chosen: "B",
   child: "Sam",
-  parent: { name: "Pat", email: "pat@example.com" },
+  parent: { name: "Pat", email: "pat@example.com", greeting: "Dear Pat," },
 };
 const send = (body: object) => POST(jsonRequest("/api/admin/reported-questions/email", body));
 const valid = { subject: "maths", rowId: 1, message: "Here is why." };

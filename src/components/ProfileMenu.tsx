@@ -57,6 +57,7 @@ export const ADMIN_MENU: ProfileMenuItem[] = [
   { href: "/admin/student-papers", label: "Student papers", hint: "Review papers students uploaded" },
   { href: "/admin/gifs", label: "Answer GIFs", hint: "Delete GIFs no question uses" },
   { href: "/dashboard", label: "Student Dashboard", hint: "See the app as a student" },
+  { href: "/admin/parent-email", label: "Email progress to parent", hint: "Time spent and focus topics for one child" },
   { href: "/admin/passwords", label: "Passwords", hint: "Change a parent's or an admin's password" },
   { href: "/admin/reviewers", label: "Reviewers", hint: "Student logins that test content before it is published" },
   { href: "/admin/students", label: "Delete a student", hint: "Remove a profile, with or without its test history" },

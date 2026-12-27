@@ -49,7 +49,7 @@ export async function POST(request: NextRequest) {
       report.parent.email,
       reportEmailSubject(subject, report.question.id),
       reportEmailBody(
-        report.parent.name,
+        report.parent.greeting,
         report.child,
         message,
         reportEmailQuestion(subject, report.question, report.chosen)

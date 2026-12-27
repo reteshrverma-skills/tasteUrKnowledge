@@ -41,10 +41,10 @@ export function reportEmailQuestion(subject: ReportSubject, q: QuestionContent, 
 }
 
 /** The fixed wording around the admin's response, which goes between the two. */
-export function reportEmailParts(parent: string, child: string, question: string) {
+export function reportEmailParts(greeting: string, child: string, question: string) {
   return {
     before: [
-      `Hello ${parent},`,
+      greeting,
       "",
       `${child} asked us to review a question on SIGQS. Here is our response:`,
       "",
@@ -72,8 +72,8 @@ const escapeHtml = (text: string) =>
   text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 
 /** The whole email, as plain text and as HTML with the section name in bold. */
-export function reportEmailBody(parent: string, child: string, response: string, question: string) {
-  const { before, after } = reportEmailParts(parent, child, question);
+export function reportEmailBody(greeting: string, child: string, response: string, question: string) {
+  const { before, after } = reportEmailParts(greeting, child, question);
   const toHtml = (text: string) => escapeHtml(text).replace(/\r?\n/g, "<br>\n");
   const afterHtml = toHtml(after).replace(`the ${SECTION} section`, `the <strong>${SECTION}</strong> section`);
   return {
