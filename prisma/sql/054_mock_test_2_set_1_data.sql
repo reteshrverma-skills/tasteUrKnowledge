@@ -17,22 +17,22 @@ DECLARE
     v_comp BIGINT;
 BEGIN
     SELECT "id" INTO v_test
-      FROM public."mockTestGs"
+      FROM public."gsMockTest"
      WHERE "name" = $q$Mock Test 2$q$ AND "programmeCode" = $q$GRAMMAR$q$
      ORDER BY "id" LIMIT 1;
 
     IF v_test IS NULL THEN
-        INSERT INTO public."mockTestGs" ("name", "stage", "programmeCode", "testDate", "availableDays", "breakMinutes", "approvedByAdmin")
+        INSERT INTO public."gsMockTest" ("name", "stage", "programmeCode", "testDate", "availableDays", "breakMinutes", "approvedByAdmin")
         VALUES ($q$Mock Test 2$q$, $q$Challenger$q$, $q$GRAMMAR$q$, CURRENT_DATE, 7, 15, FALSE)
         RETURNING "id" INTO v_test;
     END IF;
 
-    IF EXISTS (SELECT 1 FROM public."mockTestGsSection" WHERE "testId" = v_test AND "setNo" = 1) THEN
+    IF EXISTS (SELECT 1 FROM public."gsMockTestSection" WHERE "testId" = v_test AND "setNo" = 1) THEN
         RAISE NOTICE 'Mock Test 2 set 1 is already loaded (paper id %); nothing inserted.', v_test;
         RETURN;
     END IF;
 
-    INSERT INTO public."mockTestGsSection" ("testId", "setNo", "subject", "part", "sectionOrder", "durationMinutes")
+    INSERT INTO public."gsMockTestSection" ("testId", "setNo", "subject", "part", "sectionOrder", "durationMinutes")
     VALUES
     (v_test, 1, $q$ENGLISH$q$, 1, 1, 15),
     (v_test, 1, $q$MATHS$q$, 1, 2, 15),
@@ -41,7 +41,7 @@ BEGIN
     (v_test, 1, $q$NON_VERBAL$q$, 2, 5, 4),
     (v_test, 1, $q$NON_VERBAL$q$, 3, 6, 4);
 
-    INSERT INTO public."mockTestGsComp" ("testId", "setNo", "label", "compStory")
+    INSERT INTO public."gsMockTestComp" ("testId", "setNo", "label", "compStory")
     VALUES (v_test, 1, $q$The Swifts of Bellwether Lane$q$, $q$Every year, on or around the fifth of May, Mr Abara stood at the end of Bellwether Lane with a notebook and waited for the sky to change its mind.
 
 Nadia had watched him do it since she was six. She had assumed, for most of those years, that he was simply a little odd. He was the sort of neighbour who wore a tie to put the bins out and who said "Good afternoon" as though he were reading it from a list of important announcements. But this spring she was eleven, and bored, and the end of the lane was as good a place as any to be bored in. So she went and stood beside him.
@@ -103,7 +103,7 @@ Mr Abara said nothing at all. But that evening, at the end of Bellwether Lane, h
 They counted eleven.$q$)
     RETURNING "id" INTO v_comp;
 
-    INSERT INTO public."mockTestGsQuestion" ("testId", "setNo", "subject", "part", "compId", "questionOrder", "topic", "subTopic", "typeOfQuestion", "quest", "stemFormat", "stemFigure", "optionFormat", "optionA", "optionB", "optionC", "optionD", "optionE", "correctAnswer", "explanation")
+    INSERT INTO public."gsMockTestQuestion" ("testId", "setNo", "subject", "part", "compId", "questionOrder", "topic", "subTopic", "typeOfQuestion", "quest", "stemFormat", "stemFigure", "optionFormat", "optionA", "optionB", "optionC", "optionD", "optionE", "correctAnswer", "explanation")
     VALUES
     (v_test, 1, $q$ENGLISH$q$, 1, v_comp, 1, $q$Comprehension$q$, NULL, $q$retrieval$q$, $q$Around which date did Mr Abara wait for the swifts each year?$q$, $q$none$q$, NULL, $q$text$q$, $q$The fifth of May$q$, $q$The fifteenth of May$q$, $q$The fifth of June$q$, $q$The first of May$q$, $q$The first of April$q$, $q$A$q$, $q$The first line says 'on or around the fifth of May'.$q$),
     (v_test, 1, $q$ENGLISH$q$, 1, v_comp, 2, $q$Comprehension$q$, NULL, $q$inference$q$, $q$What did Nadia think of Mr Abara before this spring?$q$, $q$none$q$, NULL, $q$text$q$, $q$She thought he was an expert on birds$q$, $q$She thought he was unkind$q$, $q$She had never noticed him$q$, $q$She thought he was a little odd$q$, $q$She thought he was very funny$q$, $q$D$q$, $q$'She had assumed, for most of those years, that he was simply a little odd.'$q$),
@@ -204,6 +204,6 @@ END
 $do$;
 
 -- Check what was loaded:
--- SELECT "subject", count(*) FROM public."mockTestGsQuestion" q
---   JOIN public."mockTestGs" t ON t."id" = q."testId"
+-- SELECT "subject", count(*) FROM public."gsMockTestQuestion" q
+--   JOIN public."gsMockTest" t ON t."id" = q."testId"
 --  WHERE t."name" = $q$Mock Test 2$q$ AND q."setNo" = 1 GROUP BY "subject";

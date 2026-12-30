@@ -122,8 +122,10 @@ model UserProfile {
   reviewedVr       GsVrQuestion[]           @relation("VrAdminReview")
   reviewedNvr      GsNvrQuestion[]          @relation("NvrAdminReview")
   /// Word Duels this STUDENT started, and their seats in any duel (migration 073).
-  duelsCreated     GsVrDuel[]               @relation("GsVrDuelCreatedBy")
-  duelSeats        GsVrDuelPlayer[]
+  duelsCreated     GsDuelWords[]               @relation("GsDuelWordsCreatedBy")
+  duelSeats        GsDuelWordsPlayer[]
+  mathsDuelsCreated GsDuelMaths[]           @relation("GsDuelMathsCreatedBy")
+  mathsDuelSeats   GsDuelMathsPlayer[]
   /// Story Fill-in stories this ADMIN wrote or reviewed, and a STUDENT's goes (migration 074).
   storiesCreated   GsStoryCloze[]           @relation("StoryClozeCreatedBy")
   storiesReviewed  GsStoryCloze[]           @relation("StoryClozeReviewedBy")
@@ -1195,12 +1197,12 @@ model MockTestAccess {
   @@map("gsMockTestAccess")
 }
 
-/// Word Duel (migration 073): two students answer the same approved Verbal
+/// Word Duel (migration 073, tables renamed in 090): two students answer the same approved Verbal
 /// Synonyms / Antonyms questions in their own time; the higher score wins.
-model GsVrDuel {
+model GsDuelWords {
   id            BigInt           @id @default(autoincrement())
   /// Shared with a friend to join.
-  code          String           @unique(map: "gsVrDuel_code_key") @db.VarChar(6)
+  code          String           @unique(map: "gsDuelWords_code_key") @db.VarChar(6)
   /// "friend" (joined by code) or "random" (matched by stage).
   kind          String           @db.VarChar(10)
   programmeCode String
@@ -1210,21 +1212,21 @@ model GsVrDuel {
   /// "open", "done" or "expired".
   status        String           @default("open") @db.VarChar(10)
   createdBy     BigInt?
-  creator       UserProfile?     @relation("GsVrDuelCreatedBy", fields: [createdBy], references: [id], onDelete: SetNull)
+  creator       UserProfile?     @relation("GsDuelWordsCreatedBy", fields: [createdBy], references: [id], onDelete: SetNull)
   createdAt     DateTime         @default(now()) @db.Timestamptz(3)
   expiresAt     DateTime         @db.Timestamptz(3)
   finishedAt    DateTime?        @db.Timestamptz(3)
-  players       GsVrDuelPlayer[]
+  players       GsDuelWordsPlayer[]
 
-  @@index([kind, status, programmeCode, stage], map: "gsVrDuel_match_idx")
-  @@map("gsVrDuel")
+  @@index([kind, status, programmeCode, stage], map: "gsDuelWords_match_idx")
+  @@map("gsDuelWords")
 }
 
 /// A seat in a Word Duel: 1 for the creator, 2 for the opponent.
-model GsVrDuelPlayer {
+model GsDuelWordsPlayer {
   id         BigInt           @id @default(autoincrement())
   duelId     BigInt
-  duel       GsVrDuel         @relation(fields: [duelId], references: [id], onDelete: Cascade)
+  duel       GsDuelWords         @relation(fields: [duelId], references: [id], onDelete: Cascade)
   studentId  BigInt
   student    UserProfile      @relation(fields: [studentId], references: [id], onDelete: Cascade)
   seat       Int              @db.SmallInt
@@ -1234,19 +1236,19 @@ model GsVrDuelPlayer {
   score      Int              @default(0)
   correct    Int              @default(0)
   totalMs    Int              @default(0)
-  answers    GsVrDuelAnswer[]
+  answers    GsDuelWordsAnswer[]
 
-  @@unique([duelId, seat], map: "gsVrDuelPlayer_duelId_seat_key")
-  @@unique([duelId, studentId], map: "gsVrDuelPlayer_duelId_studentId_key")
-  @@index([studentId], map: "gsVrDuelPlayer_studentId_idx")
-  @@map("gsVrDuelPlayer")
+  @@unique([duelId, seat], map: "gsDuelWordsPlayer_duelId_seat_key")
+  @@unique([duelId, studentId], map: "gsDuelWordsPlayer_duelId_studentId_key")
+  @@index([studentId], map: "gsDuelWordsPlayer_studentId_idx")
+  @@map("gsDuelWordsPlayer")
 }
 
 /// One question served to a Word Duel player, timed by the server's clock.
-model GsVrDuelAnswer {
+model GsDuelWordsAnswer {
   id            BigInt         @id @default(autoincrement())
   playerId      BigInt
-  player        GsVrDuelPlayer @relation(fields: [playerId], references: [id], onDelete: Cascade)
+  player        GsDuelWordsPlayer @relation(fields: [playerId], references: [id], onDelete: Cascade)
   questionOrder Int            @db.SmallInt
   /// gsQuestionsVR id. No foreign key, like the test trackers.
   questionId    BigInt
@@ -1258,8 +1260,78 @@ model GsVrDuelAnswer {
   points        Int            @default(0) @db.SmallInt
   timeMs        Int?
 
-  @@unique([playerId, questionOrder], map: "gsVrDuelAnswer_playerId_questionOrder_key")
-  @@map("gsVrDuelAnswer")
+  @@unique([playerId, questionOrder], map: "gsDuelWordsAnswer_playerId_questionOrder_key")
+  @@map("gsDuelWordsAnswer")
+}
+
+/// Maths Duel (migration 089): two students answer the same 10 times-table
+/// questions in their own time. The questions are never stored: the server
+/// rebuilds them from seed + generatorVersion (maths-duel-questions.ts).
+model GsDuelMaths {
+  id               BigInt              @id @default(autoincrement())
+  /// Shared with a friend to join.
+  code             String              @unique(map: "gsDuelMaths_code_key") @db.VarChar(6)
+  /// "friend" (joined by code) or "random" (matched by stage).
+  kind             String              @db.VarChar(10)
+  programmeCode    String
+  stage            String              @db.VarChar(50)
+  /// Never sent to the browser: it would give the answers away.
+  seed             BigInt
+  generatorVersion Int                 @default(1) @db.SmallInt
+  questionCount    Int                 @db.SmallInt
+  questionSeconds  Int                 @db.SmallInt
+  /// "open", "done" or "expired".
+  status           String              @default("open") @db.VarChar(10)
+  createdBy        BigInt?
+  creator          UserProfile?        @relation("GsDuelMathsCreatedBy", fields: [createdBy], references: [id], onDelete: SetNull)
+  createdAt        DateTime            @default(now()) @db.Timestamptz(3)
+  expiresAt        DateTime            @db.Timestamptz(3)
+  finishedAt       DateTime?           @db.Timestamptz(3)
+  players          GsDuelMathsPlayer[]
+
+  @@index([kind, status, programmeCode, stage], map: "gsDuelMaths_match_idx")
+  @@map("gsDuelMaths")
+}
+
+/// A seat in a Maths Duel: 1 for the creator, 2 for the opponent.
+model GsDuelMathsPlayer {
+  id         BigInt              @id @default(autoincrement())
+  duelId     BigInt
+  duel       GsDuelMaths         @relation(fields: [duelId], references: [id], onDelete: Cascade)
+  studentId  BigInt
+  student    UserProfile         @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  seat       Int                 @db.SmallInt
+  joinedAt   DateTime            @default(now()) @db.Timestamptz(3)
+  /// Null until every question is answered or timed out.
+  finishedAt DateTime?           @db.Timestamptz(3)
+  score      Int                 @default(0)
+  correct    Int                 @default(0)
+  totalMs    Int                 @default(0)
+  answers    GsDuelMathsAnswer[]
+
+  @@unique([duelId, seat], map: "gsDuelMathsPlayer_duelId_seat_key")
+  @@unique([duelId, studentId], map: "gsDuelMathsPlayer_duelId_studentId_key")
+  @@index([studentId], map: "gsDuelMathsPlayer_studentId_idx")
+  @@map("gsDuelMathsPlayer")
+}
+
+/// One question served to a Maths Duel player, timed by the server's clock.
+model GsDuelMathsAnswer {
+  id            BigInt            @id @default(autoincrement())
+  playerId      BigInt
+  player        GsDuelMathsPlayer @relation(fields: [playerId], references: [id], onDelete: Cascade)
+  /// 1-10: which of the duel's rebuilt questions.
+  questionOrder Int               @db.SmallInt
+  servedAt      DateTime          @default(now()) @db.Timestamptz(3)
+  answeredAt    DateTime?         @db.Timestamptz(3)
+  /// A-E; null when the time ran out.
+  chosenOption  String?           @db.VarChar(1)
+  isCorrect     Boolean           @default(false)
+  points        Int               @default(0) @db.SmallInt
+  timeMs        Int?
+
+  @@unique([playerId, questionOrder], map: "gsDuelMathsAnswer_playerId_questionOrder_key")
+  @@map("gsDuelMathsAnswer")
 }
 
 /// Story Fill-in (migration 074, table renamed in 082): a story with

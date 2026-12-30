@@ -17,22 +17,22 @@ DECLARE
     v_comp BIGINT;
 BEGIN
     SELECT "id" INTO v_test
-      FROM public."mockTestGs"
+      FROM public."gsMockTest"
      WHERE "name" = $q$Mock Test 3$q$ AND "programmeCode" = $q$GRAMMAR$q$
      ORDER BY "id" LIMIT 1;
 
     IF v_test IS NULL THEN
-        INSERT INTO public."mockTestGs" ("name", "stage", "programmeCode", "testDate", "availableDays", "breakMinutes", "approvedByAdmin")
+        INSERT INTO public."gsMockTest" ("name", "stage", "programmeCode", "testDate", "availableDays", "breakMinutes", "approvedByAdmin")
         VALUES ($q$Mock Test 3$q$, $q$Challenger$q$, $q$GRAMMAR$q$, CURRENT_DATE, 7, 15, FALSE)
         RETURNING "id" INTO v_test;
     END IF;
 
-    IF EXISTS (SELECT 1 FROM public."mockTestGsSection" WHERE "testId" = v_test AND "setNo" = 2) THEN
+    IF EXISTS (SELECT 1 FROM public."gsMockTestSection" WHERE "testId" = v_test AND "setNo" = 2) THEN
         RAISE NOTICE 'Mock Test 3 set 2 is already loaded (paper id %); nothing inserted.', v_test;
         RETURN;
     END IF;
 
-    INSERT INTO public."mockTestGsSection" ("testId", "setNo", "subject", "part", "sectionOrder", "durationMinutes")
+    INSERT INTO public."gsMockTestSection" ("testId", "setNo", "subject", "part", "sectionOrder", "durationMinutes")
     VALUES
     (v_test, 2, $q$ENGLISH$q$, 1, 1, 15),
     (v_test, 2, $q$MATHS$q$, 1, 2, 15),
@@ -41,7 +41,7 @@ BEGIN
     (v_test, 2, $q$NON_VERBAL$q$, 2, 5, 4),
     (v_test, 2, $q$NON_VERBAL$q$, 3, 6, 4);
 
-    INSERT INTO public."mockTestGsComp" ("testId", "setNo", "label", "compStory")
+    INSERT INTO public."gsMockTestComp" ("testId", "setNo", "label", "compStory")
     VALUES (v_test, 2, $q$In Defence of Mistakes$q$, $q$Somewhere in your house, there is probably a rubber. It may be small and grubby, worn down to a nub, with a pencil point stabbed into it during a long and difficult lesson. It is not an exciting object. Nobody has ever asked for one as a birthday present. And yet it may be one of the most honest things you own, because it exists for one reason only: everybody makes mistakes.
 
 We do not always behave as though we believe this. In many classrooms, a cross in the margin feels like a small defeat. A wrong answer said out loud can turn a face red for the rest of the morning. We learn, very early, that being right earns praise and being wrong earns, at best, a sympathetic look. So we start to protect ourselves. We put our hands up only when we are certain. We choose the easy question instead of the interesting one. We stop trying things we might not be good at.
@@ -63,7 +63,7 @@ So here is a modest proposal. The next time you get something wrong, before you 
 Just do not rub out the lesson along with it.$q$)
     RETURNING "id" INTO v_comp;
 
-    INSERT INTO public."mockTestGsQuestion" ("testId", "setNo", "subject", "part", "compId", "questionOrder", "topic", "subTopic", "typeOfQuestion", "quest", "stemFormat", "stemFigure", "optionFormat", "optionA", "optionB", "optionC", "optionD", "optionE", "correctAnswer", "explanation")
+    INSERT INTO public."gsMockTestQuestion" ("testId", "setNo", "subject", "part", "compId", "questionOrder", "topic", "subTopic", "typeOfQuestion", "quest", "stemFormat", "stemFigure", "optionFormat", "optionA", "optionB", "optionC", "optionD", "optionE", "correctAnswer", "explanation")
     VALUES
     (v_test, 2, $q$ENGLISH$q$, 1, v_comp, 1, $q$Comprehension$q$, NULL, $q$author's purpose$q$, $q$Why does the writer begin the essay by describing a rubber?$q$, $q$none$q$, NULL, $q$text$q$, $q$To explain how rubbers are made$q$, $q$To suggest that rubbers should be banned$q$, $q$To advertise a new kind of rubber$q$, $q$To complain about untidy pencil cases$q$, $q$To use an everyday object to show that everybody makes mistakes$q$, $q$E$q$, $q$A rubber 'exists for one reason only: everybody makes mistakes', which sets up the whole argument.$q$),
     (v_test, 2, $q$ENGLISH$q$, 1, v_comp, 2, $q$Comprehension$q$, NULL, $q$language effects$q$, $q$The writer calls the rubber "one of the most honest things you own". What does this mean?$q$, $q$none$q$, NULL, $q$text$q$, $q$It was cheap to buy$q$, $q$It never breaks$q$, $q$It is always telling the truth about spelling$q$, $q$It belongs to the writer$q$, $q$It openly admits that mistakes are normal$q$, $q$E$q$, $q$Its very existence admits that people get things wrong.$q$),
@@ -161,6 +161,6 @@ END
 $do$;
 
 -- Check what was loaded:
--- SELECT "subject", count(*) FROM public."mockTestGsQuestion" q
---   JOIN public."mockTestGs" t ON t."id" = q."testId"
+-- SELECT "subject", count(*) FROM public."gsMockTestQuestion" q
+--   JOIN public."gsMockTest" t ON t."id" = q."testId"
 --  WHERE t."name" = $q$Mock Test 3$q$ AND q."setNo" = 2 GROUP BY "subject";

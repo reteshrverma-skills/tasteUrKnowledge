@@ -1,10 +1,45 @@
-import { randomInt } from "node:crypto";
 import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { drawByMix, mixTotal, questionMix } from "@/lib/question-mix";
 import { vrQuestText } from "@/lib/vr-wording";
 import { normaliseOption } from "@/lib/tracker";
 import { entitlementColumnFor, sortDifficulties } from "@/lib/student";
+import {
+  BASE_POINTS,
+  EXPIRY_HOURS,
+  DAILY_DUEL_LIMIT,
+  GRACE_MS,
+  OPTION_LETTERS,
+  DuelError,
+  duelName,
+  isUniqueClash,
+  newCode,
+  outcomeOf,
+  type AnswerResult,
+  type DuelListState,
+  type DuelQuestion,
+  type DuelReviewItem,
+  type DuelSummary,
+  type NextStep,
+} from "@/lib/duel-common";
+
+// Shared with Maths Duel; re-exported so existing imports keep working.
+export {
+  BASE_POINTS,
+  MAX_BONUS,
+  EXPIRY_HOURS,
+  DAILY_DUEL_LIMIT,
+  DuelError,
+  duelName,
+  normaliseCode,
+  type AnswerResult,
+  type DuelListState,
+  type DuelQuestion,
+  type DuelReviewItem,
+  type DuelSummary,
+  type NextStep,
+  type Outcome,
+} from "@/lib/duel-common";
 
 /**
  * Word Duel: two students answer the same 10 approved Verbal Synonyms /
@@ -23,10 +58,6 @@ import { entitlementColumnFor, sortDifficulties } from "@/lib/student";
 
 export const QUESTION_SECONDS = 15;
 const QUESTION_MS = QUESTION_SECONDS * 1000;
-/** Allowance for the network on top of the visible timer. */
-const GRACE_MS = 2000;
-export const BASE_POINTS = 10;
-export const MAX_BONUS = 5;
 /**
  * The speed bonus for a right answer, by how quickly it came: within 2s +5
  * (15 points), 4s +4, 6s +3, 8s +2; any slower, no bonus (10 points).
@@ -41,12 +72,8 @@ export const SPEED_BONUS = [
 export function speedBonus(elapsedMs: number): number {
   return SPEED_BONUS.find((s) => elapsedMs <= s.withinSeconds * 1000)?.bonus ?? 0;
 }
-export const EXPIRY_HOURS = 48;
-export const DAILY_DUEL_LIMIT = 10;
 /** How many recent duels a new set tries not to repeat questions from. */
 const RECENT_DUELS = 5;
-
-const OPTION_LETTERS = ["A", "B", "C", "D", "E"] as const;
 
 /** The published Synonyms and Antonyms questions of one programme. */
 function poolWhere(programme: string, stage?: string): Prisma.GsVrQuestionWhereInput {
@@ -90,7 +117,7 @@ export async function duelStages(programme: string): Promise<string[]> {
 async function pickQuestions(programme: string, stage: string, studentId: bigint): Promise<bigint[] | null> {
   const [pool, recent] = await Promise.all([
     prisma.gsVrQuestion.findMany({ where: poolWhere(programme, stage), select: { id: true, difficultyLevel: true } }),
-    prisma.gsVrDuelPlayer.findMany({
+    prisma.gsDuelWordsPlayer.findMany({
       where: { studentId },
       orderBy: { joinedAt: "desc" },
       take: RECENT_DUELS,
@@ -107,33 +134,9 @@ async function pickQuestions(programme: string, stage: string, studentId: bigint
   return drawByMix(from, mix).map((q) => q.id);
 }
 
-/** No 0/O or 1/I, so a code read aloud is not misheard. */
-const CODE_LETTERS = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
-
-function newCode(): string {
-  return Array.from({ length: 6 }, () => CODE_LETTERS[randomInt(CODE_LETTERS.length)]).join("");
-}
-
-export function normaliseCode(value: unknown): string | null {
-  if (typeof value !== "string") return null;
-  const code = value.trim().toUpperCase();
-  return /^[A-Z0-9]{6}$/.test(code) ? code : null;
-}
-
-function isUniqueClash(error: unknown): boolean {
-  return error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002";
-}
-
-/** A refusal a student can read. */
-export class DuelError extends Error {
-  constructor(message: string, readonly status = 400) {
-    super(message);
-  }
-}
-
 async function checkDailyLimit(studentId: bigint) {
   const since = new Date(Date.now() - 24 * 60 * 60 * 1000);
-  const count = await prisma.gsVrDuelPlayer.count({ where: { studentId, joinedAt: { gte: since } } });
+  const count = await prisma.gsDuelWordsPlayer.count({ where: { studentId, joinedAt: { gte: since } } });
   if (count >= DAILY_DUEL_LIMIT) {
     throw new DuelError(`You have played ${DAILY_DUEL_LIMIT} duels today - come back tomorrow!`, 429);
   }
@@ -150,7 +153,7 @@ async function createDuel(
   if (!questionIds) throw new DuelError("There are not enough questions at that stage yet");
   for (let attempt = 0; ; attempt++) {
     try {
-      const duel = await prisma.gsVrDuel.create({
+      const duel = await prisma.gsDuelWords.create({
         data: {
           code: newCode(),
           kind,
@@ -185,7 +188,7 @@ export async function playRandomDuel(studentId: number, programme: string, stage
   const id = BigInt(studentId);
   await checkDailyLimit(id);
   const level = await checkedStage(programme, stage);
-  const waiting = await prisma.gsVrDuel.findMany({
+  const waiting = await prisma.gsDuelWords.findMany({
     where: { ...joinableWhere(programme, id), stage: level },
     orderBy: { createdAt: "asc" },
     take: 5,
@@ -193,7 +196,7 @@ export async function playRandomDuel(studentId: number, programme: string, stage
   });
   for (const duel of waiting) {
     try {
-      await prisma.gsVrDuelPlayer.create({ data: { duelId: duel.id, studentId: id, seat: 2 } });
+      await prisma.gsDuelWordsPlayer.create({ data: { duelId: duel.id, studentId: id, seat: 2 } });
       return duel.id;
     } catch (error) {
       // Someone else took the seat a moment ago: try the next one.
@@ -204,7 +207,7 @@ export async function playRandomDuel(studentId: number, programme: string, stage
 }
 
 /** Random duels this student could join right now, matching playRandomDuel. */
-function joinableWhere(programme: string, studentId: bigint): Prisma.GsVrDuelWhereInput {
+function joinableWhere(programme: string, studentId: bigint): Prisma.GsDuelWordsWhereInput {
   return {
     kind: "random",
     status: "open",
@@ -216,7 +219,7 @@ function joinableWhere(programme: string, studentId: bigint): Prisma.GsVrDuelWhe
 
 /** How many other students are waiting for an opponent, per stage. */
 export async function waitingByStage(programme: string, studentId: number): Promise<Record<string, number>> {
-  const rows = await prisma.gsVrDuel.groupBy({
+  const rows = await prisma.gsDuelWords.groupBy({
     by: ["stage", "createdBy"],
     where: joinableWhere(programme, BigInt(studentId)),
   });
@@ -228,7 +231,7 @@ export async function waitingByStage(programme: string, studentId: number): Prom
 /** Joins a friend's duel by its code, at the friend's stage. */
 export async function joinDuelByCode(studentId: number, programme: string, code: string) {
   const id = BigInt(studentId);
-  const duel = await prisma.gsVrDuel.findUnique({
+  const duel = await prisma.gsDuelWords.findUnique({
     where: { code },
     select: {
       id: true,
@@ -247,7 +250,7 @@ export async function joinDuelByCode(studentId: number, programme: string, code:
   if (duel.players.some((p) => p.seat === 2)) throw new DuelError("That duel already has two players");
   await checkDailyLimit(id);
   try {
-    await prisma.gsVrDuelPlayer.create({ data: { duelId: duel.id, studentId: id, seat: 2 } });
+    await prisma.gsDuelWordsPlayer.create({ data: { duelId: duel.id, studentId: id, seat: 2 } });
   } catch (error) {
     if (isUniqueClash(error)) throw new DuelError("That duel already has two players");
     throw error;
@@ -258,7 +261,7 @@ export async function joinDuelByCode(studentId: number, programme: string, code:
 /** A new duel between the same two players, at the same stage. */
 export async function rematch(studentId: number, programme: string, duelId: bigint) {
   const id = BigInt(studentId);
-  const duel = await prisma.gsVrDuel.findFirst({
+  const duel = await prisma.gsDuelWords.findFirst({
     where: { id: duelId, programmeCode: programme, players: { some: { studentId: id } } },
     select: { stage: true, players: { select: { studentId: true } } },
   });
@@ -296,7 +299,7 @@ export async function stagePlayers(
   const column = entitlementColumnFor(level);
 
   const [waitingDuels, students] = await Promise.all([
-    prisma.gsVrDuel.findMany({
+    prisma.gsDuelWords.findMany({
       where: {
         ...joinableWhere(programme, me),
         stage: level,
@@ -350,7 +353,7 @@ export async function challengePlayer(studentId: number, programme: string, stag
   });
   if (!opponent) throw new DuelError("That player can't be found", 404);
 
-  const shared = await prisma.gsVrDuel.findFirst({
+  const shared = await prisma.gsDuelWords.findFirst({
     where: {
       status: "open",
       stage: level,
@@ -362,7 +365,7 @@ export async function challengePlayer(studentId: number, programme: string, stag
   if (shared) return shared.id;
 
   await checkDailyLimit(me);
-  const waiting = await prisma.gsVrDuel.findMany({
+  const waiting = await prisma.gsDuelWords.findMany({
     where: { ...joinableWhere(programme, me), stage: level, createdBy: them },
     orderBy: { createdAt: "asc" },
     take: 3,
@@ -370,7 +373,7 @@ export async function challengePlayer(studentId: number, programme: string, stag
   });
   for (const duel of waiting) {
     try {
-      await prisma.gsVrDuelPlayer.create({ data: { duelId: duel.id, studentId: me, seat: 2 } });
+      await prisma.gsDuelWordsPlayer.create({ data: { duelId: duel.id, studentId: me, seat: 2 } });
       return duel.id;
     } catch (error) {
       if (!isUniqueClash(error)) throw error;
@@ -392,7 +395,7 @@ async function checkedStage(programme: string, stage: string): Promise<string> {
 
 /** Settles a duel whose time is up, and marks one finished when both are. */
 async function settle(duelId: bigint) {
-  const duel = await prisma.gsVrDuel.findUnique({
+  const duel = await prisma.gsDuelWords.findUnique({
     where: { id: duelId },
     select: {
       status: true,
@@ -405,7 +408,7 @@ async function settle(duelId: bigint) {
   const now = new Date();
   const bothFinished = duel.players.length === 2 && duel.players.every((p) => p.finishedAt);
   if (bothFinished) {
-    await prisma.gsVrDuel.updateMany({ where: { id: duelId, status: "open" }, data: { status: "done", finishedAt: now } });
+    await prisma.gsDuelWords.updateMany({ where: { id: duelId, status: "open" }, data: { status: "done", finishedAt: now } });
     return;
   }
   if (duel.expiresAt > now) return;
@@ -414,24 +417,24 @@ async function settle(duelId: bigint) {
   if (bothStarted) {
     // Settled on what each answered: a question never reached scores nothing.
     for (const p of duel.players.filter((p) => !p.finishedAt)) await closeTurn(p.id, now);
-    await prisma.gsVrDuel.updateMany({ where: { id: duelId, status: "open" }, data: { status: "done", finishedAt: now } });
+    await prisma.gsDuelWords.updateMany({ where: { id: duelId, status: "open" }, data: { status: "done", finishedAt: now } });
   } else {
-    await prisma.gsVrDuel.updateMany({ where: { id: duelId, status: "open" }, data: { status: "expired", finishedAt: now } });
+    await prisma.gsDuelWords.updateMany({ where: { id: duelId, status: "open" }, data: { status: "expired", finishedAt: now } });
   }
 }
 
 /** Ends a player's turn: an open question times out, unreached ones count full time. */
 async function closeTurn(playerId: bigint, now: Date) {
-  const open = await prisma.gsVrDuelAnswer.updateMany({
+  const open = await prisma.gsDuelWordsAnswer.updateMany({
     where: { playerId, answeredAt: null },
     data: { answeredAt: now, timeMs: QUESTION_MS },
   });
   const [answered, player] = await Promise.all([
-    prisma.gsVrDuelAnswer.count({ where: { playerId } }),
-    prisma.gsVrDuelPlayer.findUnique({ where: { id: playerId }, select: { duel: { select: { questionIds: true } } } }),
+    prisma.gsDuelWordsAnswer.count({ where: { playerId } }),
+    prisma.gsDuelWordsPlayer.findUnique({ where: { id: playerId }, select: { duel: { select: { questionIds: true } } } }),
   ]);
   const total = player?.duel.questionIds.length ?? answered;
-  await prisma.gsVrDuelPlayer.updateMany({
+  await prisma.gsDuelWordsPlayer.updateMany({
     where: { id: playerId, finishedAt: null },
     data: {
       finishedAt: now,
@@ -442,7 +445,7 @@ async function closeTurn(playerId: bigint, now: Date) {
 
 /** Brings any duels this student is in up to date (expiry, both finished). */
 export async function settleDuelsFor(studentId: number) {
-  const open = await prisma.gsVrDuel.findMany({
+  const open = await prisma.gsDuelWords.findMany({
     where: { status: "open", players: { some: { studentId: BigInt(studentId) } } },
     select: { id: true },
   });
@@ -450,7 +453,7 @@ export async function settleDuelsFor(studentId: number) {
 }
 
 async function seatFor(duelId: bigint, studentId: number) {
-  return prisma.gsVrDuelPlayer.findUnique({
+  return prisma.gsDuelWordsPlayer.findUnique({
     where: { duelId_studentId: { duelId, studentId: BigInt(studentId) } },
     select: {
       id: true,
@@ -459,17 +462,6 @@ async function seatFor(duelId: bigint, studentId: number) {
     },
   });
 }
-
-export interface DuelQuestion {
-  order: number;
-  total: number;
-  quest: string;
-  options: { label: string; text: string }[];
-  msLeft: number;
-  score: number;
-}
-
-export type NextStep = { state: "question"; question: DuelQuestion } | { state: "finished" };
 
 /**
  * The player's current question: the one already open if its time has not
@@ -483,7 +475,7 @@ export async function nextQuestion(duelId: bigint, studentId: number): Promise<N
 
   const now = Date.now();
   for (let attempt = 0; attempt < 3; attempt++) {
-    const answers = await prisma.gsVrDuelAnswer.findMany({
+    const answers = await prisma.gsDuelWordsAnswer.findMany({
       where: { playerId: seat.id },
       orderBy: { questionOrder: "asc" },
       select: { id: true, questionOrder: true, questionId: true, servedAt: true, answeredAt: true },
@@ -505,7 +497,7 @@ export async function nextQuestion(duelId: bigint, studentId: number): Promise<N
     }
     const questionId = seat.duel.questionIds[order - 1];
     try {
-      await prisma.gsVrDuelAnswer.create({ data: { playerId: seat.id, questionOrder: order, questionId } });
+      await prisma.gsDuelWordsAnswer.create({ data: { playerId: seat.id, questionOrder: order, questionId } });
     } catch (error) {
       // A double request served it already: loop round and show that one.
       if (isUniqueClash(error)) continue;
@@ -517,11 +509,11 @@ export async function nextQuestion(duelId: bigint, studentId: number): Promise<N
 }
 
 async function timeOut(playerId: bigint, answerId: bigint) {
-  const { count } = await prisma.gsVrDuelAnswer.updateMany({
+  const { count } = await prisma.gsDuelWordsAnswer.updateMany({
     where: { id: answerId, answeredAt: null },
     data: { answeredAt: new Date(), timeMs: QUESTION_MS },
   });
-  if (count) await prisma.gsVrDuelPlayer.update({ where: { id: playerId }, data: { totalMs: { increment: QUESTION_MS } } });
+  if (count) await prisma.gsDuelWordsPlayer.update({ where: { id: playerId }, data: { totalMs: { increment: QUESTION_MS } } });
 }
 
 async function present(
@@ -536,7 +528,7 @@ async function present(
       where: { id: questionId },
       select: { quest: true, subTopic: true, optionA: true, optionB: true, optionC: true, optionD: true, optionE: true },
     }),
-    prisma.gsVrDuelPlayer.findUnique({ where: { id: playerId }, select: { score: true } }),
+    prisma.gsDuelWordsPlayer.findUnique({ where: { id: playerId }, select: { score: true } }),
   ]);
   const texts = [q?.optionA, q?.optionB, q?.optionC, q?.optionD, q?.optionE];
   return {
@@ -547,13 +539,6 @@ async function present(
     msLeft: Math.max(0, Math.round(msLeft)),
     score: player?.score ?? 0,
   };
-}
-
-export interface AnswerResult {
-  isCorrect: boolean;
-  timedOut: boolean;
-  points: number;
-  score: number;
 }
 
 /** Grades the open question against the bank, on the server's clock. */
@@ -567,7 +552,7 @@ export async function answerQuestion(
   if (!seat) throw new DuelError("You are not in this duel", 404);
   if (seat.finishedAt || seat.duel.status !== "open") throw new DuelError("Your turn has finished");
 
-  const open = await prisma.gsVrDuelAnswer.findUnique({
+  const open = await prisma.gsDuelWordsAnswer.findUnique({
     where: { playerId_questionOrder: { playerId: seat.id, questionOrder: order } },
     select: { id: true, questionId: true, servedAt: true, answeredAt: true },
   });
@@ -583,13 +568,13 @@ export async function answerQuestion(
   const points = isCorrect ? BASE_POINTS + speedBonus(elapsed) : 0;
 
   // Only the first answer counts, even if two arrive together.
-  const { count } = await prisma.gsVrDuelAnswer.updateMany({
+  const { count } = await prisma.gsDuelWordsAnswer.updateMany({
     where: { id: open.id, answeredAt: null },
     data: { answeredAt: now, chosenOption: chosen, isCorrect, points, timeMs },
   });
   if (!count) throw new DuelError("That question has already been answered", 409);
 
-  const player = await prisma.gsVrDuelPlayer.update({
+  const player = await prisma.gsDuelWordsPlayer.update({
     where: { id: seat.id },
     data: { score: { increment: points }, correct: { increment: isCorrect ? 1 : 0 }, totalMs: { increment: timeMs } },
     select: { score: true },
@@ -605,41 +590,11 @@ export async function answerQuestion(
 // Results, lists and the record
 // ---------------------------------------------------------------------------
 
-/** What an opponent is shown as: their nickname, never a real name. */
-export function duelName(nickName: string | null | undefined): string {
-  return nickName?.trim() || "Mystery player";
-}
-
-export type Outcome = "won" | "lost" | "drawn";
-
-function outcomeOf(me: { score: number; totalMs: number }, them: { score: number; totalMs: number }): Outcome {
-  if (me.score !== them.score) return me.score > them.score ? "won" : "lost";
-  if (me.totalMs !== them.totalMs) return me.totalMs < them.totalMs ? "won" : "lost";
-  return "drawn";
-}
-
-export type DuelListState = "your_turn" | "waiting" | "won" | "lost" | "drawn" | "expired";
-
-export interface DuelSummary {
-  id: number;
-  stage: string;
-  kind: string;
-  code: string;
-  opponent: string | null;
-  state: DuelListState;
-  myScore: number;
-  theirScore: number | null;
-  createdAt: Date;
-  expiresAt: Date;
-  /** Their turn, not started yet: they may release it (see releaseDuel). */
-  canRelease: boolean;
-}
-
 /** The student's duels, newest first, and their won / lost / drawn record. */
 export async function myDuels(studentId: number, take = 30) {
   await settleDuelsFor(studentId);
   const id = BigInt(studentId);
-  const seats = await prisma.gsVrDuelPlayer.findMany({
+  const seats = await prisma.gsDuelWordsPlayer.findMany({
     where: { studentId: id },
     orderBy: { joinedAt: "desc" },
     select: {
@@ -692,16 +647,6 @@ export async function myDuels(studentId: number, take = 30) {
   return { record, duels: duels.slice(0, take) };
 }
 
-export interface DuelReviewItem {
-  order: number;
-  quest: string;
-  chosenOption: string | null;
-  chosenText: string | null;
-  correctOption: string | null;
-  correctText: string | null;
-  explanation: string | null;
-}
-
 /**
  * One duel as this student sees it. Null when they are not in it. The
  * opponent's score and the words to learn are shown only once the duel is
@@ -710,7 +655,7 @@ export interface DuelReviewItem {
 export async function duelView(duelId: bigint, studentId: number) {
   await settle(duelId);
   const id = BigInt(studentId);
-  const duel = await prisma.gsVrDuel.findFirst({
+  const duel = await prisma.gsDuelWords.findFirst({
     where: { id: duelId, players: { some: { studentId: id } } },
     select: {
       id: true,
@@ -743,7 +688,7 @@ export async function duelView(duelId: bigint, studentId: number) {
 
   let review: DuelReviewItem[] = [];
   if (over) {
-    const wrong = await prisma.gsVrDuelAnswer.findMany({
+    const wrong = await prisma.gsDuelWordsAnswer.findMany({
       where: { playerId: me.id, isCorrect: false },
       orderBy: { questionOrder: "asc" },
       select: { questionOrder: true, questionId: true, chosenOption: true },
@@ -816,7 +761,7 @@ export async function duelView(duelId: bigint, studentId: number) {
  */
 export async function releaseDuel(studentId: number, duelId: bigint) {
   const me = BigInt(studentId);
-  const duel = await prisma.gsVrDuel.findUnique({
+  const duel = await prisma.gsDuelWords.findUnique({
     where: { id: duelId },
     select: {
       status: true,
@@ -831,7 +776,7 @@ export async function releaseDuel(studentId: number, duelId: bigint) {
   const other = duel.players.find((p) => p.studentId !== me);
 
   if (!other) {
-    await prisma.gsVrDuel.updateMany({
+    await prisma.gsDuelWords.updateMany({
       where: { id: duelId, status: "open" },
       data: { status: "expired", finishedAt: new Date() },
     });
@@ -839,9 +784,9 @@ export async function releaseDuel(studentId: number, duelId: bigint) {
   }
   await prisma.$transaction([
     // Only while it is still empty: an answer arriving at the same moment wins.
-    prisma.gsVrDuelPlayer.deleteMany({ where: { id: mine.id, finishedAt: null, answers: { none: {} } } }),
-    ...(other.seat === 1 ? [] : [prisma.gsVrDuelPlayer.update({ where: { id: other.id }, data: { seat: 1 } })]),
-    prisma.gsVrDuel.update({
+    prisma.gsDuelWordsPlayer.deleteMany({ where: { id: mine.id, finishedAt: null, answers: { none: {} } } }),
+    ...(other.seat === 1 ? [] : [prisma.gsDuelWordsPlayer.update({ where: { id: other.id }, data: { seat: 1 } })]),
+    prisma.gsDuelWords.update({
       where: { id: duelId },
       data: {
         kind: "random",

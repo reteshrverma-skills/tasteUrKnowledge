@@ -17,22 +17,22 @@ DECLARE
     v_comp BIGINT;
 BEGIN
     SELECT "id" INTO v_test
-      FROM public."mockTestGs"
+      FROM public."gsMockTest"
      WHERE "name" = $q$Mock Test 2$q$ AND "programmeCode" = $q$GRAMMAR$q$
      ORDER BY "id" LIMIT 1;
 
     IF v_test IS NULL THEN
-        INSERT INTO public."mockTestGs" ("name", "stage", "programmeCode", "testDate", "availableDays", "breakMinutes", "approvedByAdmin")
+        INSERT INTO public."gsMockTest" ("name", "stage", "programmeCode", "testDate", "availableDays", "breakMinutes", "approvedByAdmin")
         VALUES ($q$Mock Test 2$q$, $q$Challenger$q$, $q$GRAMMAR$q$, CURRENT_DATE, 7, 15, FALSE)
         RETURNING "id" INTO v_test;
     END IF;
 
-    IF EXISTS (SELECT 1 FROM public."mockTestGsSection" WHERE "testId" = v_test AND "setNo" = 2) THEN
+    IF EXISTS (SELECT 1 FROM public."gsMockTestSection" WHERE "testId" = v_test AND "setNo" = 2) THEN
         RAISE NOTICE 'Mock Test 2 set 2 is already loaded (paper id %); nothing inserted.', v_test;
         RETURN;
     END IF;
 
-    INSERT INTO public."mockTestGsSection" ("testId", "setNo", "subject", "part", "sectionOrder", "durationMinutes")
+    INSERT INTO public."gsMockTestSection" ("testId", "setNo", "subject", "part", "sectionOrder", "durationMinutes")
     VALUES
     (v_test, 2, $q$ENGLISH$q$, 1, 1, 15),
     (v_test, 2, $q$MATHS$q$, 1, 2, 15),
@@ -41,7 +41,7 @@ BEGIN
     (v_test, 2, $q$NON_VERBAL$q$, 2, 5, 4),
     (v_test, 2, $q$NON_VERBAL$q$, 3, 6, 4);
 
-    INSERT INTO public."mockTestGsComp" ("testId", "setNo", "label", "compStory")
+    INSERT INTO public."gsMockTestComp" ("testId", "setNo", "label", "compStory")
     VALUES (v_test, 2, $q$A Thousand Lodgers$q$, $q$If you want to see a city, you do not need to travel to London or New York. You only need to find an old oak tree and sit underneath it for an hour.
 
 At first, you will see very little: a trunk, some branches, a scatter of leaves. Oaks are not showy trees. They do not flower in clouds of pink like cherries, or blaze red in autumn like maples. An oak simply stands there, broad and grey and patient, as though it has been waiting for you to notice it, and is prepared to wait a good deal longer.
@@ -67,7 +67,7 @@ So the next time you pass an old oak, slow down. Sit for a while. Watch the tree
 And if you happen to find an acorn, you might consider planting it.$q$)
     RETURNING "id" INTO v_comp;
 
-    INSERT INTO public."mockTestGsQuestion" ("testId", "setNo", "subject", "part", "compId", "questionOrder", "topic", "subTopic", "typeOfQuestion", "quest", "stemFormat", "stemFigure", "optionFormat", "optionA", "optionB", "optionC", "optionD", "optionE", "correctAnswer", "explanation")
+    INSERT INTO public."gsMockTestQuestion" ("testId", "setNo", "subject", "part", "compId", "questionOrder", "topic", "subTopic", "typeOfQuestion", "quest", "stemFormat", "stemFigure", "optionFormat", "optionA", "optionB", "optionC", "optionD", "optionE", "correctAnswer", "explanation")
     VALUES
     (v_test, 2, $q$ENGLISH$q$, 1, v_comp, 1, $q$Comprehension$q$, NULL, $q$author's purpose$q$, $q$Why does the writer begin by comparing an oak tree to a city?$q$, $q$none$q$, NULL, $q$text$q$, $q$To show that oak trees grow best in cities$q$, $q$To compare the size of an oak with a skyscraper$q$, $q$To suggest that an oak is home to a huge number of living things that depend on each other$q$, $q$To persuade readers to visit London or New York$q$, $q$To explain that cities are bad for trees$q$, $q$C$q$, $q$The whole article shows the oak as a busy, crowded home where many creatures live and work together.$q$),
     (v_test, 2, $q$ENGLISH$q$, 1, v_comp, 2, $q$Comprehension$q$, NULL, $q$retrieval$q$, $q$According to the article, which of these is NOT true of oaks?$q$, $q$none$q$, NULL, $q$text$q$, $q$They can live for many hundreds of years$q$, $q$They are not showy trees$q$, $q$They have tough leaves that are slow to rot$q$, $q$They blaze red in autumn$q$, $q$They are used by more than two thousand species$q$, $q$D$q$, $q$The writer says oaks do NOT 'blaze red in autumn like maples'.$q$),
@@ -168,6 +168,6 @@ END
 $do$;
 
 -- Check what was loaded:
--- SELECT "subject", count(*) FROM public."mockTestGsQuestion" q
---   JOIN public."mockTestGs" t ON t."id" = q."testId"
+-- SELECT "subject", count(*) FROM public."gsMockTestQuestion" q
+--   JOIN public."gsMockTest" t ON t."id" = q."testId"
 --  WHERE t."name" = $q$Mock Test 2$q$ AND q."setNo" = 2 GROUP BY "subject";

@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
+import type { DuelBase } from "./duel-base";
 
 interface Player {
   id: number;
@@ -15,7 +16,16 @@ interface Player {
  *    everyone else), or start one any student picking that stage can join;
  *  - Invite a friend: pick a player by nickname and send them the duel.
  */
-export function DuelStart({ stages, waiting }: { stages: string[]; waiting: Record<string, number> }) {
+export function DuelStart({
+  stages,
+  waiting,
+  base = "word-duel",
+}: {
+  stages: string[];
+  waiting: Record<string, number>;
+  /** Which duel: its API is /api/{base}, its pages /dashboard/{base}. */
+  base?: DuelBase;
+}) {
   const router = useRouter();
   const [stage, setStage] = useState<string | null>(null);
   const [inviting, setInviting] = useState(false);
@@ -35,14 +45,14 @@ export function DuelStart({ stages, waiting }: { stages: string[]; waiting: Reco
     setBusy(key);
     setError(null);
     try {
-      const res = await fetch("/api/word-duel", {
+      const res = await fetch(`/api/${base}`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(body),
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(data.error || "Something went wrong");
-      router.push(`/dashboard/word-duel/${data.id}`);
+      router.push(`/dashboard/${base}/${data.id}`);
     } catch (e) {
       setError(e instanceof Error ? e.message : "Something went wrong");
       setBusy(null);
@@ -62,7 +72,7 @@ export function DuelStart({ stages, waiting }: { stages: string[]; waiting: Reco
     const timer = setTimeout(async () => {
       try {
         const query = new URLSearchParams({ stage, q: search.trim() });
-        const res = await fetch(`/api/word-duel/players?${query}`);
+        const res = await fetch(`/api/${base}/players?${query}`);
         const data = await res.json().catch(() => ({}));
         if (!res.ok) throw new Error(data.error || "Could not load the players");
         if (!cancelled) setPlayers(data.players);
@@ -77,7 +87,7 @@ export function DuelStart({ stages, waiting }: { stages: string[]; waiting: Reco
       cancelled = true;
       clearTimeout(timer);
     };
-  }, [stage, inviting, search]);
+  }, [stage, inviting, search, base]);
 
   const n = stage ? (waiting[stage] ?? 0) : 0;
 

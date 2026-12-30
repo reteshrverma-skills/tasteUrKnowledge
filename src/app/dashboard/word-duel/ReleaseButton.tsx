@@ -2,12 +2,21 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
+import type { DuelBase } from "./duel-base";
 
 /**
  * Gives up a duel the student has not started: with an opponent it goes back
  * to the shared pool for any student at that stage; alone, it is closed.
  */
-export function ReleaseButton({ duelId, opponent }: { duelId: number; opponent: string | null }) {
+export function ReleaseButton({
+  duelId,
+  opponent,
+  base = "word-duel",
+}: {
+  duelId: number;
+  opponent: string | null;
+  base?: DuelBase;
+}) {
   const router = useRouter();
   const [busy, setBusy] = useState(false);
 
@@ -17,7 +26,7 @@ export function ReleaseButton({ duelId, opponent }: { duelId: number; opponent: 
       : "Release this duel? It will be closed.";
     if (!window.confirm(message)) return;
     setBusy(true);
-    const res = await fetch("/api/word-duel", {
+    const res = await fetch(`/api/${base}`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ mode: "release", duelId: String(duelId) }),

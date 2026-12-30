@@ -17,22 +17,22 @@ DECLARE
     v_comp BIGINT;
 BEGIN
     SELECT "id" INTO v_test
-      FROM public."mockTestGs"
+      FROM public."gsMockTest"
      WHERE "name" = $q$Mock Test 3$q$ AND "programmeCode" = $q$GRAMMAR$q$
      ORDER BY "id" LIMIT 1;
 
     IF v_test IS NULL THEN
-        INSERT INTO public."mockTestGs" ("name", "stage", "programmeCode", "testDate", "availableDays", "breakMinutes", "approvedByAdmin")
+        INSERT INTO public."gsMockTest" ("name", "stage", "programmeCode", "testDate", "availableDays", "breakMinutes", "approvedByAdmin")
         VALUES ($q$Mock Test 3$q$, $q$Challenger$q$, $q$GRAMMAR$q$, CURRENT_DATE, 7, 15, FALSE)
         RETURNING "id" INTO v_test;
     END IF;
 
-    IF EXISTS (SELECT 1 FROM public."mockTestGsSection" WHERE "testId" = v_test AND "setNo" = 1) THEN
+    IF EXISTS (SELECT 1 FROM public."gsMockTestSection" WHERE "testId" = v_test AND "setNo" = 1) THEN
         RAISE NOTICE 'Mock Test 3 set 1 is already loaded (paper id %); nothing inserted.', v_test;
         RETURN;
     END IF;
 
-    INSERT INTO public."mockTestGsSection" ("testId", "setNo", "subject", "part", "sectionOrder", "durationMinutes")
+    INSERT INTO public."gsMockTestSection" ("testId", "setNo", "subject", "part", "sectionOrder", "durationMinutes")
     VALUES
     (v_test, 1, $q$ENGLISH$q$, 1, 1, 15),
     (v_test, 1, $q$MATHS$q$, 1, 2, 15),
@@ -41,7 +41,7 @@ BEGIN
     (v_test, 1, $q$NON_VERBAL$q$, 2, 5, 4),
     (v_test, 1, $q$NON_VERBAL$q$, 3, 6, 4);
 
-    INSERT INTO public."mockTestGsComp" ("testId", "setNo", "label", "compStory")
+    INSERT INTO public."gsMockTestComp" ("testId", "setNo", "label", "compStory")
     VALUES (v_test, 1, $q$The Triangle$q$, $q$In the school orchestra, Ravi played the triangle. He had not chosen it. Nobody chooses the triangle. It had been handed to him in Year Four by Mrs Pell, the music teacher, along with a small metal beater and the words, "Every orchestra needs one," which Ravi had since come to suspect was the sort of thing adults said about jobs nobody wanted.
 
 The triangle has, at most, a handful of notes in any piece. In the spring concert piece, a long and rather stormy work called "Harbour Lights", Ravi had exactly four. He spent the remaining nine minutes counting. He counted bars the way other people counted sheep, except that if he fell asleep, everyone would know.
@@ -89,7 +89,7 @@ Afterwards, Mrs Pell found him packing away.
 This time, Ravi thought he understood what she meant. It had never really been about the triangle at all. It was about having somebody who was listening to everyone else.$q$)
     RETURNING "id" INTO v_comp;
 
-    INSERT INTO public."mockTestGsQuestion" ("testId", "setNo", "subject", "part", "compId", "questionOrder", "topic", "subTopic", "typeOfQuestion", "quest", "stemFormat", "stemFigure", "optionFormat", "optionA", "optionB", "optionC", "optionD", "optionE", "correctAnswer", "explanation")
+    INSERT INTO public."gsMockTestQuestion" ("testId", "setNo", "subject", "part", "compId", "questionOrder", "topic", "subTopic", "typeOfQuestion", "quest", "stemFormat", "stemFigure", "optionFormat", "optionA", "optionB", "optionC", "optionD", "optionE", "correctAnswer", "explanation")
     VALUES
     (v_test, 1, $q$ENGLISH$q$, 1, v_comp, 1, $q$Comprehension$q$, NULL, $q$inference$q$, $q$What did Ravi suspect about the words "Every orchestra needs one"?$q$, $q$none$q$, NULL, $q$text$q$, $q$That Mrs Pell wanted him to give up music$q$, $q$That the orchestra was short of players$q$, $q$That the triangle was the hardest instrument$q$, $q$That adults say it to make an unpopular job sound important$q$, $q$That Mrs Pell was joking$q$, $q$D$q$, $q$He thought it was 'the sort of thing adults said about jobs nobody wanted'.$q$),
     (v_test, 1, $q$ENGLISH$q$, 1, v_comp, 2, $q$Comprehension$q$, NULL, $q$retrieval$q$, $q$How many notes did Ravi have to play in "Harbour Lights"?$q$, $q$none$q$, NULL, $q$text$q$, $q$None$q$, $q$Four$q$, $q$Nine$q$, $q$One in every bar$q$, $q$Thirty$q$, $q$B$q$, $q$'In the spring concert piece... Ravi had exactly four.'$q$),
@@ -185,6 +185,6 @@ END
 $do$;
 
 -- Check what was loaded:
--- SELECT "subject", count(*) FROM public."mockTestGsQuestion" q
---   JOIN public."mockTestGs" t ON t."id" = q."testId"
+-- SELECT "subject", count(*) FROM public."gsMockTestQuestion" q
+--   JOIN public."gsMockTest" t ON t."id" = q."testId"
 --  WHERE t."name" = $q$Mock Test 3$q$ AND q."setNo" = 1 GROUP BY "subject";

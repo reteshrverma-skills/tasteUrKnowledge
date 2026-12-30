@@ -5,6 +5,7 @@
 --   English                     : passageReadSeconds (cap 1800s) + each question (cap 300s)
 --                                 + Story Cloze submittedAt - startedAt (cap 1800s)
 --   Verbal                      : + Word Duel totalMs
+--   Maths                       : + Maths Duel totalMs (needs migrations 089 and 090)
 -- Change the student id in the WHERE clause at the bottom (and the date if you like).
 
 WITH activity AS (
@@ -66,7 +67,16 @@ WITH activity AS (
          (p."finishedAt" AT TIME ZONE 'Europe/London')::date,
          'Verbal',
          p."totalMs" / 1000.0
-  FROM "gsVrDuelPlayer" p
+  FROM "gsDuelWordsPlayer" p
+  WHERE p."finishedAt" IS NOT NULL
+
+  UNION ALL
+  -- Maths: Maths Duel (finished turns)
+  SELECT p."studentId",
+         (p."finishedAt" AT TIME ZONE 'Europe/London')::date,
+         'Maths',
+         p."totalMs" / 1000.0
+  FROM "gsDuelMathsPlayer" p
   WHERE p."finishedAt" IS NOT NULL
 )
 SELECT day,

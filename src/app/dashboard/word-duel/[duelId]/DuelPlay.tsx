@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
+import type { DuelBase } from "../duel-base";
 import { QuotedText } from "@/components/QuotedText";
 
 interface Question {
@@ -20,7 +21,17 @@ type Feedback = { isCorrect: boolean; timedOut: boolean; points: number; chosen:
  * The server times every question and grades it, so this only shows the
  * clock and says right / wrong; the right answers appear once the duel ends.
  */
-export function DuelPlay({ duelId, total, seconds }: { duelId: number; total: number; seconds: number }) {
+export function DuelPlay({
+  duelId,
+  total,
+  seconds,
+  base = "word-duel",
+}: {
+  duelId: number;
+  total: number;
+  seconds: number;
+  base?: DuelBase;
+}) {
   const router = useRouter();
   const [started, setStarted] = useState(false);
   const [question, setQuestion] = useState<Question | null>(null);
@@ -35,7 +46,7 @@ export function DuelPlay({ duelId, total, seconds }: { duelId: number; total: nu
     setFeedback(null);
     setError(null);
     try {
-      const res = await fetch(`/api/word-duel/${duelId}/next`, { method: "POST" });
+      const res = await fetch(`/api/${base}/${duelId}/next`, { method: "POST" });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || "Could not load the question");
       if (data.state === "finished") {
@@ -50,14 +61,14 @@ export function DuelPlay({ duelId, total, seconds }: { duelId: number; total: nu
     } catch (e) {
       setError(e instanceof Error ? e.message : "Could not load the question");
     }
-  }, [duelId, router]);
+  }, [duelId, router, base]);
 
   const answer = useCallback(
     async (option: string | null) => {
       if (!question || sending.current || feedback) return;
       sending.current = true;
       try {
-        const res = await fetch(`/api/word-duel/${duelId}/answer`, {
+        const res = await fetch(`/api/${base}/${duelId}/answer`, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ order: question.order, option }),
@@ -80,7 +91,7 @@ export function DuelPlay({ duelId, total, seconds }: { duelId: number; total: nu
         sending.current = false;
       }
     },
-    [duelId, question, feedback, loadNext]
+    [duelId, question, feedback, loadNext, base]
   );
 
   // The visible clock; at zero the question is sent unanswered.
@@ -203,7 +214,7 @@ export function DuelPlay({ duelId, total, seconds }: { duelId: number; total: nu
 }
 
 /** A new duel against the same opponent, at the same stage. */
-export function RematchButton({ duelId }: { duelId: number }) {
+export function RematchButton({ duelId, base = "word-duel" }: { duelId: number; base?: DuelBase }) {
   const router = useRouter();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -216,13 +227,13 @@ export function RematchButton({ duelId }: { duelId: number }) {
         onClick={async () => {
           setBusy(true);
           setError(null);
-          const res = await fetch("/api/word-duel", {
+          const res = await fetch(`/api/${base}`, {
             method: "POST",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({ mode: "rematch", duelId: String(duelId) }),
           });
           const data = await res.json().catch(() => ({}));
-          if (res.ok) router.push(`/dashboard/word-duel/${data.id}`);
+          if (res.ok) router.push(`/dashboard/${base}/${data.id}`);
           else {
             setError(data.error || "Could not start a rematch");
             setBusy(false);

@@ -83,6 +83,14 @@ export async function POST(request: NextRequest) {
         { status: 400 }
       );
     }
+    // Only Grammar School is open for sign-up; GCSE and A-Level are shown as
+    // "coming soon" on the form, and refused here too.
+    if (programmeCode !== DEFAULT_PROGRAMME) {
+      return NextResponse.json(
+        { error: "That programme is coming soon - sign-up opens when it launches" },
+        { status: 400 }
+      );
+    }
 
     if (!fName?.trim()) {
       return NextResponse.json(

@@ -9,6 +9,7 @@ import { prisma } from "@/lib/prisma";
  *   English                    comprehension: reading time + each question's time;
  *                              Story Cloze: start to submission
  *   Verbal                     Word Duel: each finished turn's total time
+ *   Maths                      Maths Duel: each finished turn's total time
  *
  * One question counts for at most QUESTION_CAP_SECONDS and one story for at
  * most STORY_CAP_SECONDS, so a tab left open does not read as hours of work.
@@ -76,7 +77,7 @@ export async function timeSpent(studentId: number): Promise<TimeSpent> {
   const id = BigInt(studentId);
   const q = { select: { timeSpentOnQuestion: true } } as const;
 
-  const [maths, vr, nvr, english, stories, duels] = await Promise.all([
+  const [maths, vr, nvr, english, stories, duels, mathsDuels] = await Promise.all([
     prisma.testTrackerMathMain.findMany({
       where: { studentId: id, testStartTime: { gte: from } },
       select: { testStartTime: true, questions: q },
@@ -97,7 +98,11 @@ export async function timeSpent(studentId: number): Promise<TimeSpent> {
       where: { studentId: id, startedAt: { gte: from }, submittedAt: { not: null } },
       select: { startedAt: true, submittedAt: true },
     }),
-    prisma.gsVrDuelPlayer.findMany({
+    prisma.gsDuelWordsPlayer.findMany({
+      where: { studentId: id, finishedAt: { gte: from } },
+      select: { finishedAt: true, totalMs: true },
+    }),
+    prisma.gsDuelMathsPlayer.findMany({
       where: { studentId: id, finishedAt: { gte: from } },
       select: { finishedAt: true, totalMs: true },
     }),
@@ -122,6 +127,7 @@ export async function timeSpent(studentId: number): Promise<TimeSpent> {
     add("English", r.startedAt, capped(seconds, STORY_CAP_SECONDS));
   }
   for (const r of duels) add("Verbal", r.finishedAt, r.totalMs / 1000);
+  for (const r of mathsDuels) add("Maths", r.finishedAt, r.totalMs / 1000);
 
   for (const period of [out.today, out.week, out.month]) {
     for (const s of TIME_SUBJECTS) period[s] = Math.round(period[s]);

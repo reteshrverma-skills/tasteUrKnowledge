@@ -5,7 +5,7 @@ import { usePathname } from "next/navigation";
 /** Grammar School pages that show the profile banner across the top. */
 function showsBanner(path: string): boolean {
   if (
-    ["/dashboard", "/dashboard/mock-tests", "/dashboard/progress", "/dashboard/review", "/dashboard/stories", "/dashboard/word-duel"].includes(
+    ["/dashboard", "/dashboard/mock-tests", "/dashboard/progress", "/dashboard/review", "/dashboard/stories", "/dashboard/word-duel", "/dashboard/maths-duel"].includes(
       path
     )
   )

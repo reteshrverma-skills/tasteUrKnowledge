@@ -3,9 +3,8 @@ import { getSession } from "@/lib/auth";
 import Link from "next/link";
 import { QuotedText } from "@/components/QuotedText";
 import { QUESTION_SECONDS, duelView } from "@/lib/word-duel";
-import { DuelPlay, RematchButton } from "./DuelPlay";
-
-const seconds = (ms: number) => `${(ms / 1000).toFixed(1)}s`;
+import { DuelPlay } from "./DuelPlay";
+import { DuelResult } from "../DuelResult";
 
 const when = (date: Date) =>
   date.toLocaleString("en-GB", { weekday: "short", hour: "2-digit", minute: "2-digit", timeZone: "Europe/London" });
@@ -73,7 +72,7 @@ export default async function DuelPage({ params }: { params: Promise<{ duelId: s
             <p className="text-sm text-ink-soft">Your opponent didn&apos;t play in time, so it doesn&apos;t count for anyone.</p>
           </section>
         ) : (
-          <Result duel={duel} />
+          <DuelResult duel={duel} />
         )}
 
         {duel.status !== "open" && duel.review.length > 0 && (
@@ -105,63 +104,6 @@ export default async function DuelPage({ params }: { params: Promise<{ duelId: s
           <p className="text-center text-sm text-good">Every answer right - brilliant!</p>
         )}
       </main>
-    </div>
-  );
-}
-
-type View = NonNullable<Awaited<ReturnType<typeof duelView>>>;
-
-function Result({ duel }: { duel: View }) {
-  const heading = duel.outcome === "won" ? "You won! 🎉" : duel.outcome === "lost" ? "Good try!" : "It's a draw!";
-  const them = duel.opponent;
-  return (
-    <section className="card p-6 space-y-5">
-      <p className="text-center font-display text-2xl font-semibold text-ink">{heading}</p>
-      <div className="grid grid-cols-2 gap-3 text-center">
-        <Score label="You" score={duel.me.score} correct={duel.me.correct} total={duel.total} ms={duel.me.totalMs} win={duel.outcome === "won"} />
-        {them && "score" in them && (
-          <Score
-            total={duel.total}
-            label={them.name}
-            score={them.score!}
-            correct={them.correct!}
-            ms={them.totalMs!}
-            win={duel.outcome === "lost"}
-          />
-        )}
-      </div>
-      {them && duel.me.score === them.score && duel.outcome !== "drawn" && (
-        <p className="text-center text-xs text-ink-faint">Same points - the faster time wins.</p>
-      )}
-      <div className="flex justify-center">
-        <RematchButton duelId={duel.id} />
-      </div>
-    </section>
-  );
-}
-
-function Score({
-  label,
-  score,
-  correct,
-  total,
-  ms,
-  win,
-}: {
-  label: string;
-  score: number;
-  correct: number;
-  total: number;
-  ms: number;
-  win: boolean;
-}) {
-  return (
-    <div className={`rounded-xl border p-4 ${win ? "border-good/40 bg-good-tint" : "border-line bg-surface"}`}>
-      <p className="text-sm text-ink-soft truncate">{label}</p>
-      <p className="font-display text-3xl font-semibold text-ink tabular">{score}</p>
-      <p className="text-xs text-ink-faint tabular">
-        {correct}/{total} right · {seconds(ms)}
-      </p>
     </div>
   );
 }
