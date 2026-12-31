@@ -3,13 +3,19 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 
+const ACCENTS = {
+  warm: { base: "text-warm bg-warm-tint", active: "border-warm", idle: "hover:border-warm/50" },
+  blue: { base: "text-explorer bg-explorer-tint", active: "border-explorer", idle: "hover:border-explorer/50" },
+};
+
 /**
  * One item of a top bar (student, parent). The bars live in layouts and stay
  * mounted between pages, so the active item is worked out here from the
  * address: `match` is a path prefix, or the exact path when `exact` is set;
  * `alsoMatch` is a further path prefix that highlights it too.
  * Leave `match` out for an item that is never highlighted.
- * `accent` gives an item its own colour so it stands out (Word Duel).
+ * `accent` gives an item its own colour so it stands out: warm (the duels) or
+ * blue (Clock).
  */
 export function TopNavLink({
   href,
@@ -17,7 +23,7 @@ export function TopNavLink({
   match,
   exact = false,
   alsoMatch,
-  accent = false,
+  accent,
   children,
 }: {
   href: string;
@@ -25,7 +31,7 @@ export function TopNavLink({
   match?: string;
   alsoMatch?: string;
   exact?: boolean;
-  accent?: boolean;
+  accent?: keyof typeof ACCENTS;
   children: React.ReactNode;
 }) {
   const pathname = usePathname();
@@ -38,7 +44,7 @@ export function TopNavLink({
       aria-current={active ? "page" : undefined}
       className={`flex flex-col items-center px-2 sm:px-3 py-1 text-[11px] font-medium border-b-2 transition ${
         accent
-          ? `rounded-t-lg text-warm bg-warm-tint ${active ? "border-warm font-semibold" : "border-transparent hover:border-warm/50"}`
+          ? `rounded-t-lg ${ACCENTS[accent].base} ${active ? `${ACCENTS[accent].active} font-semibold` : `border-transparent ${ACCENTS[accent].idle}`}`
           : active
           ? "border-ink text-ink"
           : "border-transparent text-ink-soft hover:text-ink"

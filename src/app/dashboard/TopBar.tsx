@@ -63,13 +63,18 @@ export async function StudentTopBar() {
             </NavLink>
           )}
           {!senior && (
-            <NavLink href="/dashboard/word-duel" label="Word Duel" match="/dashboard/word-duel" accent>
+            <NavLink href="/dashboard/word-duel" label="Word Duel" match="/dashboard/word-duel" accent="warm">
               <path d="M4 20 14 10M14 10l2-6 4 4-6 2M20 20 10 10M10 10 8 4 4 8l6 2" />
             </NavLink>
           )}
           {!senior && (
-            <NavLink href="/dashboard/maths-duel" label="Maths Duel" match="/dashboard/maths-duel" accent>
+            <NavLink href="/dashboard/maths-duel" label="Maths Duel" match="/dashboard/maths-duel" accent="warm">
               <path d="M5 5l5 5M10 5l-5 5M14 7.5h6M17 4.5v6M5 17h6M14 15h6M14 19h6" />
+            </NavLink>
+          )}
+          {!senior && (
+            <NavLink href="/dashboard/clock" label="Clock" match="/dashboard/clock" accent="blue">
+              <path d="M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18ZM12 7v5l3.5 2" />
             </NavLink>
           )}
           {senior && (
