@@ -1,15 +1,17 @@
 import {
   MULTIPLIER_MAX,
   MULTIPLIER_MIN,
+  QUESTION_KINDS,
   QUESTION_PLAN,
   RANGE_MIN,
   type MathsDuelStage,
   type MathsQuestionKind,
+  type QuestionPlan,
 } from "@/lib/maths-duel-config";
 
 /**
- * Builds a Maths Duel's questions from its seed. The same seed and stage
- * always give the same questions, options and right answers, so nothing is
+ * Builds a Maths Duel's questions from its seed. The same seed, stage
+ * settings and plan always give the same questions, options and right answers, so nothing is
  * stored: both players, and the results page, rebuild them on the server.
  *
  * Only the seeded generator below may supply randomness here - never
@@ -174,13 +176,16 @@ function draft(rng: Rng, kind: MathsQuestionKind, stage: MathsDuelStage) {
 }
 
 /** The duel's questions, in the order both players see them. */
-export function buildMathsDuel(seed: bigint | number, stage: MathsDuelStage): MathsDuelQuestion[] {
+export function buildMathsDuel(
+  seed: bigint | number,
+  stage: MathsDuelStage,
+  plan: QuestionPlan = QUESTION_PLAN
+): MathsDuelQuestion[] {
   const rng = seeded(seed);
   const kinds = shuffle(
     rng,
-    (Object.entries(QUESTION_PLAN) as [MathsQuestionKind, number][]).flatMap(([kind, n]) =>
-      Array.from({ length: n }, () => kind)
-    )
+    // Listed in QUESTION_KINDS order, never the plan's own key order.
+    QUESTION_KINDS.flatMap((kind) => Array.from({ length: plan[kind] }, () => kind))
   );
   const used = new Set<string>();
   return kinds.map((kind) => {

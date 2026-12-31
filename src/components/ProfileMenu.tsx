@@ -52,7 +52,6 @@ export function ProfileMenu({ initial, items }: { initial: string; items: Profil
 
 /** The admin's menu, on every admin page. */
 export const ADMIN_MENU: ProfileMenuItem[] = [
-  { href: "/admin/question-mix", label: "Question mix", hint: "Easy / Medium / Hard numbers for each round" },
   { href: "/admin/mock-tests/access", label: "Mock test access", hint: "Which students can sit each paper" },
   { href: "/admin/student-papers", label: "Student papers", hint: "Review papers students uploaded" },
   { href: "/admin/gifs", label: "Answer GIFs", hint: "Delete GIFs no question uses" },

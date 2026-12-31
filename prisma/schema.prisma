@@ -125,12 +125,27 @@ model UserProfile {
   duelsCreated     GsDuelWords[]               @relation("GsDuelWordsCreatedBy")
   duelSeats        GsDuelWordsPlayer[]
   mathsDuelsCreated GsDuelMaths[]           @relation("GsDuelMathsCreatedBy")
+  /// Maths Duel settings this ADMIN saved (migration 092).
+  mathsDuelRules   GsDuelMathsRules[]
   mathsDuelSeats   GsDuelMathsPlayer[]
   /// Story Fill-in stories this ADMIN wrote or reviewed, and a STUDENT's goes (migration 074).
   storiesCreated   GsStoryCloze[]           @relation("StoryClozeCreatedBy")
   storiesReviewed  GsStoryCloze[]           @relation("StoryClozeReviewedBy")
   storyAttempts    GsStoryClozeAttempt[]
   questionMixes    GsQuestionMix[]
+  /// Internal tests (migration 091): what this STUDENT may sit and has sat.
+  internalAccess       GsInternalTestAccess[]      @relation("InternalAccessStudent")
+  internalAttempts     GsInternalTestAttempt[]
+  internalResults      GsInternalTestResult[]
+  internalFinalResults GsInternalTestFinalResult[]
+  /// Internal tests and structure this ADMIN made, changed, granted or withdrew.
+  internalGranted         GsInternalTestAccess[]     @relation("InternalAccessGrantedBy")
+  internalRevoked         GsInternalTestAccess[]     @relation("InternalAccessRevokedBy")
+  internalTestsCreated    GsInternalTest[]
+  internalPatterns        GsInternalPattern[]
+  internalCounties        GsInternalCounty[]
+  internalPatternStages   GsInternalPatternStage[]
+  internalPatternSections GsInternalPatternSection[]
 
   /// Grammar School, GCSE or A-Level (migration 032). Every student query
   /// filters on it, so a child only ever sees their own programme's content.
@@ -187,6 +202,8 @@ model Programme {
   mathsQuestions  GsMathsQuestion[]
   nvrQuestions    GsNvrQuestion[]
   vrQuestions     GsVrQuestion[]
+  internalPatterns GsInternalPattern[]
+  internalTests    GsInternalTest[]
 
   @@map("coreProgramme")
 }
@@ -332,6 +349,8 @@ model GsEnglishComp {
 
   questions GsEnglishQuestion[]
   tests     TestTrackerEnglishMain[]
+  /// Internal tests that use it (migration 091); these block deleting it.
+  internalTests GsInternalTestComp[]
 
   /// Grammar School, GCSE or A-Level (migration 032). Every student query
   /// filters on it, so a child only ever sees their own programme's content.
@@ -362,6 +381,8 @@ model GsEnglishQuestion {
   /// it is, and this is what the parent report groups by.
   typeOfQuestion String?              @db.VarChar(256)
   trackerRows    TestTrackerEnglish[]
+  /// Internal tests that use it (migration 091); these block deleting it.
+  internalTests GsInternalTestQuestion[]
 
   @@index([gsEngCompId])
   @@map("gsQuestionsEnglish")
@@ -409,6 +430,8 @@ model GsMathsQuestion {
   difficultyLevel   String?
 
   trackerRows TestTrackerMath[]
+  /// Internal tests that use it (migration 091); these block deleting it.
+  internalTests GsInternalTestQuestion[]
 
   /// Grammar School, GCSE or A-Level (migration 032). Every student query
   /// filters on it, so a child only ever sees their own programme's content.
@@ -487,6 +510,8 @@ model GsNvrQuestion {
   difficultyLevel   String?
 
   trackerRows TestTrackerNvr[]
+  /// Internal tests that use it (migration 091); these block deleting it.
+  internalTests GsInternalTestQuestion[]
 
   /// Grammar School, GCSE or A-Level (migration 032). Every student query
   /// filters on it, so a child only ever sees their own programme's content.
@@ -754,6 +779,8 @@ model GsVrQuestion {
   includedFrom      String?      @db.VarChar(10)
 
   trackerRows TestTrackerVr[]
+  /// Internal tests that use it (migration 091); these block deleting it.
+  internalTests GsInternalTestQuestion[]
   /// Story Cloze blanks whose answer word uses this question (migration 077).
   storyClozeBlanks GsStoryClozeBlank[]
 
@@ -1264,7 +1291,7 @@ model GsDuelWordsAnswer {
   @@map("gsDuelWordsAnswer")
 }
 
-/// Maths Duel (migration 089): two students answer the same 10 times-table
+/// Maths Duel (migration 089): two students answer the same times-table
 /// questions in their own time. The questions are never stored: the server
 /// rebuilds them from seed + generatorVersion (maths-duel-questions.ts).
 model GsDuelMaths {
@@ -1277,6 +1304,7 @@ model GsDuelMaths {
   stage            String              @db.VarChar(50)
   /// Never sent to the browser: it would give the answers away.
   seed             BigInt
+  /// The version of the settings it was made with: 1, or a GsDuelMathsRules row.
   generatorVersion Int                 @default(1) @db.SmallInt
   questionCount    Int                 @db.SmallInt
   questionSeconds  Int                 @db.SmallInt
@@ -1291,6 +1319,19 @@ model GsDuelMaths {
 
   @@index([kind, status, programmeCode, stage], map: "gsDuelMaths_match_idx")
   @@map("gsDuelMaths")
+}
+
+/// One saved version of the Maths Duel settings (migration 092). Never changed
+/// or deleted: duels rebuild their questions from it. Version 1 is in
+/// maths-duel-config.ts; new duels use the highest version.
+model GsDuelMathsRules {
+  version   Int          @id @db.SmallInt
+  rules     Json
+  createdAt DateTime     @default(now()) @db.Timestamptz(3)
+  createdBy BigInt?
+  creator   UserProfile? @relation(fields: [createdBy], references: [id], onDelete: SetNull)
+
+  @@map("gsDuelMathsRules")
 }
 
 /// A seat in a Maths Duel: 1 for the creator, 2 for the opponent.
@@ -1449,4 +1490,288 @@ model GsQuestionsStatusTracker {
 
   @@index([subjectTableName, questionsId, dateNtime], map: "gsQuestionsStatusTracker_table_question_idx")
   @@map("gsQuestionsStatusTracker")
+}
+
+/// A test format for internal tests (migration 091), e.g. WEST_MIDLANDS.
+/// Admins maintain it with its counties, stages and sections.
+model GsInternalPattern {
+  code          String       @id @db.VarChar(40)
+  name          String
+  programmeCode String       @default("GRAMMAR")
+  programme     Programme    @relation(fields: [programmeCode], references: [code], onUpdate: Cascade, onDelete: Restrict)
+  isActive      Boolean      @default(true)
+  createdAt     DateTime     @default(now()) @db.Timestamptz(3)
+  updatedAt     DateTime     @default(now()) @updatedAt @db.Timestamptz(3)
+  updatedBy     BigInt?
+  updater       UserProfile? @relation(fields: [updatedBy], references: [id], onDelete: SetNull)
+
+  counties GsInternalCounty[]
+  stages   GsInternalPatternStage[]
+  tests    GsInternalTest[]
+
+  @@map("gsInternalPattern")
+}
+
+/// A county and the pattern it follows; several counties can share one.
+model GsInternalCounty {
+  code        String            @id @db.VarChar(40)
+  name        String
+  patternCode String            @db.VarChar(40)
+  pattern     GsInternalPattern @relation(fields: [patternCode], references: [code], onUpdate: Cascade, onDelete: Restrict)
+  sortOrder   Int               @default(100) @db.SmallInt
+  isActive    Boolean           @default(true)
+  updatedAt   DateTime          @default(now()) @updatedAt @db.Timestamptz(3)
+  updatedBy   BigInt?
+  updater     UserProfile?      @relation(fields: [updatedBy], references: [id], onDelete: SetNull)
+
+  @@index([patternCode])
+  @@map("gsInternalCounty")
+}
+
+/// How one stage of a pattern is sat.
+model GsInternalPatternStage {
+  id           BigInt            @id @default(autoincrement())
+  patternCode  String            @db.VarChar(40)
+  pattern      GsInternalPattern @relation(fields: [patternCode], references: [code], onUpdate: Cascade, onDelete: Restrict)
+  stage        String            @db.VarChar(50)
+  /// 1 or 2.
+  setCount     Int               @default(2) @db.SmallInt
+  /// TOGETHER | SEPARATE_DAYS | CHOICE
+  setMode      String            @default("TOGETHER") @db.VarChar(20)
+  breakMinutes Int               @default(15) @db.SmallInt
+  updatedAt    DateTime          @default(now()) @updatedAt @db.Timestamptz(3)
+  updatedBy    BigInt?
+  updater      UserProfile?      @relation(fields: [updatedBy], references: [id], onDelete: SetNull)
+
+  sections GsInternalPatternSection[]
+
+  @@unique([patternCode, stage])
+  @@map("gsInternalPatternStage")
+}
+
+/// One timed section in the structure. Removing it sets isActive to false.
+model GsInternalPatternSection {
+  id              BigInt                 @id @default(autoincrement())
+  patternStageId  BigInt
+  patternStage    GsInternalPatternStage @relation(fields: [patternStageId], references: [id], onDelete: Restrict)
+  setNo           Int                    @db.SmallInt
+  /// ENGLISH | MATHS | VERBAL | NON_VERBAL
+  subject         String                 @db.VarChar(20)
+  part            Int                    @default(1) @db.SmallInt
+  sectionOrder    Int                    @db.SmallInt
+  questionCount   Int                    @db.SmallInt
+  durationMinutes Int                    @db.SmallInt
+  isActive        Boolean                @default(true)
+  updatedAt       DateTime               @default(now()) @updatedAt @db.Timestamptz(3)
+  updatedBy       BigInt?
+  updater         UserProfile?           @relation(fields: [updatedBy], references: [id], onDelete: SetNull)
+
+  @@unique([patternStageId, setNo, subject, part], map: "gsInternalPatternSection_stage_set_subject_part_key")
+  @@map("gsInternalPatternSection")
+}
+
+/// One test of an internal series (migration 091). Runs like MockTestGs, but
+/// its questions are links to the banks. Sets, break and sections are copied
+/// from the pattern when it is made, so changing the pattern never alters it.
+model GsInternalTest {
+  id                  BigInt            @id @default(autoincrement())
+  patternCode         String            @db.VarChar(40)
+  pattern             GsInternalPattern @relation(fields: [patternCode], references: [code], onUpdate: Cascade, onDelete: Restrict)
+  stage               String            @db.VarChar(50)
+  /// Position in the series: 1, 2, 3... per pattern and stage.
+  testNo              Int               @db.SmallInt
+  name                String
+  programmeCode       String            @default("GRAMMAR")
+  programme           Programme         @relation(fields: [programmeCode], references: [code], onUpdate: Cascade, onDelete: Restrict)
+  setCount            Int               @default(2) @db.SmallInt
+  setMode             String            @default("TOGETHER") @db.VarChar(20)
+  breakMinutes        Int               @default(15) @db.SmallInt
+  /// First day students can start.
+  testDate            DateTime          @db.Date
+  availableDays       Int               @default(7) @db.SmallInt
+  approvedByAdmin     Boolean           @default(false)
+  approvedByAdminDate DateTime?         @db.Timestamptz(3)
+  createdDate         DateTime          @default(now()) @db.Timestamptz(3)
+  createdBy           BigInt?
+  creator             UserProfile?      @relation(fields: [createdBy], references: [id], onDelete: SetNull)
+
+  sections     GsInternalTestSection[]
+  comps        GsInternalTestComp[]
+  access       GsInternalTestAccess[]
+  attempts     GsInternalTestAttempt[]
+  finalResults GsInternalTestFinalResult[]
+
+  @@unique([patternCode, stage, testNo])
+  @@index([programmeCode, approvedByAdmin, testDate], map: "gsInternalTest_programme_approved_testDate_idx")
+  @@map("gsInternalTest")
+}
+
+/// One timed section of a set.
+model GsInternalTestSection {
+  id              BigInt         @id @default(autoincrement())
+  testId          BigInt
+  test            GsInternalTest @relation(fields: [testId], references: [id], onDelete: Cascade)
+  setNo           Int            @db.SmallInt
+  subject         String         @db.VarChar(20)
+  part            Int            @default(1) @db.SmallInt
+  sectionOrder    Int            @db.SmallInt
+  /// How many questions the section must have before the test can be approved.
+  questionCount   Int            @db.SmallInt
+  durationMinutes Int            @db.SmallInt
+
+  questions GsInternalTestQuestion[]
+  attempts  GsInternalTestSectionAttempt[]
+
+  @@unique([testId, setNo, subject, part])
+  @@unique([testId, setNo, sectionOrder])
+  @@map("gsInternalTestSection")
+}
+
+/// Link to the comprehension of a set (one per set).
+model GsInternalTestComp {
+  id            BigInt         @id @default(autoincrement())
+  testId        BigInt
+  test          GsInternalTest @relation(fields: [testId], references: [id], onDelete: Cascade)
+  setNo         Int            @db.SmallInt
+  englishCompId BigInt
+  englishComp   GsEnglishComp  @relation(fields: [englishCompId], references: [id], onDelete: Restrict)
+
+  @@unique([testId, setNo])
+  @@unique([englishCompId, testId])
+  @@map("gsInternalTestComp")
+}
+
+/// One question's place in a test, linked to exactly one bank row: the one
+/// for its subject (checked by the database).
+model GsInternalTestQuestion {
+  id                BigInt                @id @default(autoincrement())
+  testId            BigInt
+  setNo             Int                   @db.SmallInt
+  subject           String                @db.VarChar(20)
+  part              Int                   @default(1) @db.SmallInt
+  section           GsInternalTestSection @relation(fields: [testId, setNo, subject, part], references: [testId, setNo, subject, part], onDelete: Cascade, map: "gsInternalTestQuestion_section_fkey")
+  /// Numbered across the subject within the set, carrying on over its parts.
+  questionOrder     Int                   @db.SmallInt
+  englishQuestionId BigInt?
+  englishQuestion   GsEnglishQuestion?    @relation(fields: [englishQuestionId], references: [id], onDelete: Restrict)
+  mathsQuestionId   BigInt?
+  mathsQuestion     GsMathsQuestion?      @relation(fields: [mathsQuestionId], references: [id], onDelete: Restrict)
+  vrQuestionId      BigInt?
+  vrQuestion        GsVrQuestion?         @relation(fields: [vrQuestionId], references: [id], onDelete: Restrict)
+  nvrQuestionId     BigInt?
+  nvrQuestion       GsNvrQuestion?        @relation(fields: [nvrQuestionId], references: [id], onDelete: Restrict)
+  createdDate       DateTime              @default(now()) @db.Timestamptz(3)
+
+  results GsInternalTestResult[]
+
+  @@unique([testId, setNo, subject, questionOrder])
+  @@unique([englishQuestionId, testId])
+  @@unique([mathsQuestionId, testId])
+  @@unique([vrQuestionId, testId])
+  @@unique([nvrQuestionId, testId])
+  @@map("gsInternalTestQuestion")
+}
+
+/// A student's right to sit an internal test. Withdrawing sets revokedAt; the
+/// row is never deleted.
+model GsInternalTestAccess {
+  id        BigInt         @id @default(autoincrement())
+  testId    BigInt
+  test      GsInternalTest @relation(fields: [testId], references: [id], onDelete: Restrict)
+  studentId BigInt
+  student   UserProfile    @relation("InternalAccessStudent", fields: [studentId], references: [id], onDelete: Cascade)
+  grantedAt DateTime       @default(now()) @db.Timestamptz(3)
+  grantedBy BigInt?
+  granter   UserProfile?   @relation("InternalAccessGrantedBy", fields: [grantedBy], references: [id], onDelete: SetNull)
+  revokedAt DateTime?      @db.Timestamptz(3)
+  revokedBy BigInt?
+  revoker   UserProfile?   @relation("InternalAccessRevokedBy", fields: [revokedBy], references: [id], onDelete: SetNull)
+
+  @@unique([testId, studentId])
+  @@index([studentId])
+  @@map("gsInternalTestAccess")
+}
+
+/// A student sitting one set. Unique per test, student and set: no retakes.
+model GsInternalTestAttempt {
+  id               BigInt         @id @default(autoincrement())
+  testId           BigInt
+  test             GsInternalTest @relation(fields: [testId], references: [id], onDelete: Restrict)
+  studentId        BigInt
+  student          UserProfile    @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  setNo            Int            @db.SmallInt
+  startedAt        DateTime       @default(now()) @db.Timestamptz(3)
+  submittedAt      DateTime?      @db.Timestamptz(3)
+  /// null while in progress; "submitted" | "timed_out" | "paper_closed"
+  completionReason String?
+  marksObtained    Int?
+  totalMarks       Int?
+
+  sections GsInternalTestSectionAttempt[]
+
+  @@unique([testId, studentId, setNo])
+  @@index([studentId, startedAt])
+  @@map("gsInternalTestAttempt")
+}
+
+/// One section of a sitting. endsAt is the deadline the server enforces.
+model GsInternalTestSectionAttempt {
+  id                 BigInt                @id @default(autoincrement())
+  attemptId          BigInt
+  attempt            GsInternalTestAttempt @relation(fields: [attemptId], references: [id], onDelete: Cascade)
+  sectionId          BigInt
+  section            GsInternalTestSection @relation(fields: [sectionId], references: [id], onDelete: Restrict)
+  startedAt          DateTime              @default(now()) @db.Timestamptz(3)
+  endsAt             DateTime              @db.Timestamptz(3)
+  endedAt            DateTime?             @db.Timestamptz(3)
+  completionReason   String?
+  correct            Int?
+  total              Int?
+  passageReadSeconds Decimal?              @db.Decimal(7, 2)
+
+  results GsInternalTestResult[]
+
+  @@unique([attemptId, sectionId])
+  @@map("gsInternalTestSectionAttempt")
+}
+
+/// One answer within an internal test section.
+model GsInternalTestResult {
+  id                  BigInt                       @id @default(autoincrement())
+  sectionAttemptId    BigInt
+  sectionAttempt      GsInternalTestSectionAttempt @relation(fields: [sectionAttemptId], references: [id], onDelete: Cascade)
+  questionId          BigInt
+  question            GsInternalTestQuestion       @relation(fields: [questionId], references: [id], onDelete: Restrict)
+  studentId           BigInt
+  student             UserProfile                  @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  /// null when skipped.
+  chosenOption        String?                      @db.Char(1)
+  /// The bank's answer when it was marked: a later edit never changes a mark.
+  correctOption       String                       @db.Char(1)
+  isCorrect           Boolean                      @default(false)
+  isSkipped           Boolean                      @default(false)
+  timeSpentOnQuestion Decimal?                     @db.Decimal(7, 2)
+  questionOrder       Int?                         @db.SmallInt
+  topic               String?
+  flaggedUnclear      Boolean                      @default(false)
+  answeredAt          DateTime                     @default(now()) @db.Timestamptz(3)
+
+  @@unique([sectionAttemptId, questionId])
+  @@index([studentId, questionId])
+  @@map("gsInternalTestResults")
+}
+
+/// The student's total for a whole internal test.
+model GsInternalTestFinalResult {
+  id            BigInt         @id @default(autoincrement())
+  testId        BigInt
+  test          GsInternalTest @relation(fields: [testId], references: [id], onDelete: Restrict)
+  studentId     BigInt
+  student       UserProfile    @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  marksObtained Int
+  totalMarks    Int
+  completedAt   DateTime       @default(now()) @db.Timestamptz(3)
+
+  @@unique([testId, studentId])
+  @@map("gsInternalTestFinalResult")
 }

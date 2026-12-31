@@ -48,18 +48,10 @@ const TOOLS = [
     tone: "bg-starter",
   },
   {
-    href: "/admin/question-mix",
-    title: "Question mix",
-    blurb: "How many Easy, Medium and Hard questions each Practice, Mixed practice and Word Duel round draws",
-    letter: "Q",
-    tone: "bg-navigator",
-  },
-  {
-    href: "/admin/mock-tests",
-    title: "Mock tests",
-    blurb:
-      "Grammar School mock papers: set the dates, break and section times, review the questions and approve",
-    letter: "M",
+    href: "/admin/config",
+    title: "Config Test/Practice",
+    blurb: "Settings for Mock, Internal, Practice, Mixed, Word Duel and Maths Duel",
+    letter: "C",
     tone: "bg-challenger",
   },
   {

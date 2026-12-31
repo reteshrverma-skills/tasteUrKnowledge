@@ -3,14 +3,13 @@
  * Pure data - no database, safe to import anywhere.
  *
  * A duel's questions are rebuilt from its seed every time they are needed
- * (maths-duel-questions.ts), using these settings. Changing a range or the
- * plan therefore changes the questions of duels still open. Do it when few
- * duels are open, or raise GENERATOR_VERSION and keep the old rules for
- * duels made with the old version.
+ * (maths-duel-questions.ts), using these settings. So settings are versioned:
+ * the ones below are version 1 and must never change, as old duels use them.
+ * Admins save later versions on /admin/config/maths-duel (maths-duel-rules.ts).
  */
 
-/** Bump when the rules below change in a way open duels must not see. */
-export const GENERATOR_VERSION = 1;
+/** The version of the settings in this file. */
+export const DEFAULT_VERSION = 1;
 
 /** Every multiplication and division uses a table times 2 to 12. */
 export const MULTIPLIER_MIN = 2;
@@ -43,23 +42,87 @@ export const MATHS_DUEL_STAGES: readonly MathsDuelStage[] = [
   { stage: "Master", tableMax: 50, squareMax: 50, cubeMax: 12, seconds: 30, bonusWithin: [5, 10, 15, 20] },
 ];
 
+/**
+ * The kinds of question, in the order the builder lists them. The order is
+ * part of how a seed becomes questions: never change it.
+ */
+export const QUESTION_KINDS = ["multiply", "divide", "square", "cube", "squareRoot"] as const;
+export type MathsQuestionKind = (typeof QUESTION_KINDS)[number];
+export type QuestionPlan = Readonly<Record<MathsQuestionKind, number>>;
+
+export const KIND_NAMES: Record<MathsQuestionKind, string> = {
+  multiply: "Multiplication",
+  divide: "Division",
+  square: "Squares",
+  cube: "Cubes",
+  squareRoot: "Square roots",
+};
+
 /** How many of each kind of question a duel has (10 in all), in random order. */
-export const QUESTION_PLAN = {
-  multiply: 4,
-  divide: 2,
-  square: 2,
-  cube: 1,
-  squareRoot: 1,
+export const QUESTION_PLAN: QuestionPlan = { multiply: 4, divide: 2, square: 2, cube: 1, squareRoot: 1 };
+
+export const planTotal = (plan: QuestionPlan) => QUESTION_KINDS.reduce((n, kind) => n + plan[kind], 0);
+
+export const QUESTION_COUNT = planTotal(QUESTION_PLAN);
+
+/** One version of the settings. */
+export interface MathsDuelRules {
+  plan: QuestionPlan;
+  stages: readonly MathsDuelStage[];
+}
+
+export const DEFAULT_RULES: MathsDuelRules = { plan: QUESTION_PLAN, stages: MATHS_DUEL_STAGES };
+
+/** Limits on what an admin can save. */
+export const LIMITS = {
+  perKind: 10,
+  questions: 20,
+  tableMax: [5, 100],
+  squareMax: [3, 100],
+  cubeMax: [3, 30],
+  seconds: [5, 120],
 } as const;
 
-export type MathsQuestionKind = keyof typeof QUESTION_PLAN;
+const whole = (n: unknown, [min, max]: readonly [number, number]) =>
+  Number.isInteger(n) && (n as number) >= min && (n as number) <= max;
 
-export const QUESTION_COUNT = Object.values(QUESTION_PLAN).reduce((a, b) => a + b, 0);
+/** Checks a version of the settings; returns the problem, or null when it is fine. */
+export function rulesProblem(rules: MathsDuelRules): string | null {
+  const plan = rules?.plan;
+  if (!plan || QUESTION_KINDS.some((k) => !whole(plan[k], [0, LIMITS.perKind]))) {
+    return `Each kind of question must be 0 to ${LIMITS.perKind}`;
+  }
+  const total = planTotal(plan);
+  if (total < 1 || total > LIMITS.questions) return `A duel must have 1 to ${LIMITS.questions} questions`;
+  if (!Array.isArray(rules.stages) || rules.stages.length !== MATHS_DUEL_STAGES.length) return "Every stage is needed";
+  for (const [i, { stage }] of MATHS_DUEL_STAGES.entries()) {
+    const s = rules.stages[i];
+    if (s?.stage !== stage) return "Every stage is needed, in order";
+    const range = (label: string, n: unknown, limit: readonly [number, number]) =>
+      whole(n, limit) ? null : `${stage}: ${label} must be ${limit[0]} to ${limit[1]}`;
+    const bad =
+      range("highest times table", s.tableMax, LIMITS.tableMax) ??
+      range("highest square", s.squareMax, LIMITS.squareMax) ??
+      range("highest cube", s.cubeMax, LIMITS.cubeMax) ??
+      range("time", s.seconds, LIMITS.seconds);
+    if (bad) return bad;
+    // Twice as many numbers as questions, so a duel does not repeat itself.
+    if (s.squareMax - RANGE_MIN + 1 < 2 * Math.max(plan.square, plan.squareRoot)) {
+      return `${stage}: raise the highest square, or ask fewer squares and square roots`;
+    }
+    if (s.cubeMax - RANGE_MIN + 1 < 2 * plan.cube) return `${stage}: raise the highest cube, or ask fewer cubes`;
+    const b = s.bonusWithin;
+    if (!Array.isArray(b) || b.length !== 4 || b.some((n, j) => !whole(n, [j ? b[j - 1] + 1 : 1, s.seconds]))) {
+      return `${stage}: bonus times must go up, and end by ${s.seconds} seconds`;
+    }
+  }
+  return null;
+}
 
 /** The settings for a stage, matched without regard to case; null if unknown. */
-export function mathsDuelStage(stage: string | null | undefined): MathsDuelStage | null {
+export function mathsDuelStage(stage: string | null | undefined, rules: MathsDuelRules = DEFAULT_RULES): MathsDuelStage | null {
   const wanted = stage?.trim().toLowerCase();
-  return MATHS_DUEL_STAGES.find((s) => s.stage.toLowerCase() === wanted) ?? null;
+  return rules.stages.find((s) => s.stage.toLowerCase() === wanted) ?? null;
 }
 
 /** Bonus points for a right answer after elapsedMs, at this stage. */

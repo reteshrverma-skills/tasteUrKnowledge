@@ -21,19 +21,19 @@ import {
   type NextStep,
 } from "@/lib/duel-common";
 import {
-  GENERATOR_VERSION,
   MATHS_DUEL_STAGES,
-  QUESTION_COUNT,
   mathsDuelStage,
   mathsSpeedBonus,
+  planTotal,
   type MathsDuelStage,
 } from "@/lib/maths-duel-config";
 import { buildMathsDuel, type MathsDuelQuestion } from "@/lib/maths-duel-questions";
+import { latestRules, rulesOf } from "@/lib/maths-duel-rules";
 
 /**
- * Maths Duel: two students answer the same 10 times-table questions, each in
+ * Maths Duel: two students answer the same times-table questions, each in
  * their own time, and the higher score wins (equal scores: the faster total
- * time). Tables in migration 089; the rules per stage in maths-duel-config.ts.
+ * time). Tables in migration 089; the rules in maths-duel-rules.ts.
  *
  * It plays exactly like Word Duel (word-duel.ts) - friend codes, random
  * matching, challenges, rematch, release, 48-hour expiry, server timing -
@@ -47,20 +47,23 @@ export { DAILY_DUEL_LIMIT, BASE_POINTS, MAX_BONUS, DuelError, normaliseCode, typ
 /** The stages a duel can be played at, in ladder order. */
 export const mathsDuelStages = (): string[] => MATHS_DUEL_STAGES.map((s) => s.stage);
 
-function checkedStage(stage: string): MathsDuelStage {
+/** The stage's name as stored; refuses an unknown one. */
+function checkedStage(stage: string): string {
   const match = mathsDuelStage(stage);
   if (!match) throw new DuelError("Pick a stage to play at");
-  return match;
+  return match.stage;
 }
 
 /** The rules a stored duel was made with. */
-function stageOf(duel: { stage: string }): MathsDuelStage {
-  return mathsDuelStage(duel.stage) ?? MATHS_DUEL_STAGES[0];
+async function stageOf(duel: { stage: string; generatorVersion: number }): Promise<MathsDuelStage> {
+  const rules = await rulesOf(duel.generatorVersion);
+  return mathsDuelStage(duel.stage, rules) ?? rules.stages[0];
 }
 
 /** A duel's questions, rebuilt from its seed. */
-function questionsOf(duel: { seed: bigint; stage: string }): MathsDuelQuestion[] {
-  return buildMathsDuel(duel.seed, stageOf(duel));
+async function questionsOf(duel: { seed: bigint; stage: string; generatorVersion: number }): Promise<MathsDuelQuestion[]> {
+  const { plan } = await rulesOf(duel.generatorVersion);
+  return buildMathsDuel(duel.seed, await stageOf(duel), plan);
 }
 
 async function checkDailyLimit(studentId: bigint) {
@@ -75,9 +78,11 @@ async function checkDailyLimit(studentId: bigint) {
 async function createDuel(
   kind: "friend" | "random",
   programme: string,
-  stage: MathsDuelStage,
+  stage: string,
   studentIds: bigint[]
 ): Promise<bigint> {
+  const { version, rules } = await latestRules();
+  const settings = mathsDuelStage(stage, rules) ?? rules.stages[0];
   for (let attempt = 0; ; attempt++) {
     try {
       const duel = await prisma.gsDuelMaths.create({
@@ -85,13 +90,13 @@ async function createDuel(
           code: newCode(),
           kind,
           programmeCode: programme,
-          stage: stage.stage,
+          stage: settings.stage,
           // Random, not the clock: the clock can be read off the duel's
           // expiry time, and the seed would give the answers away.
           seed: BigInt(randomInt(1, 2 ** 47)),
-          generatorVersion: GENERATOR_VERSION,
-          questionCount: QUESTION_COUNT,
-          questionSeconds: stage.seconds,
+          generatorVersion: version,
+          questionCount: planTotal(rules.plan),
+          questionSeconds: settings.seconds,
           createdBy: studentIds[0],
           expiresAt: new Date(Date.now() + EXPIRY_HOURS * 60 * 60 * 1000),
           players: { create: studentIds.map((studentId, i) => ({ studentId, seat: i + 1 })) },
@@ -147,7 +152,7 @@ export async function playRandomDuel(studentId: number, programme: string, stage
   const level = checkedStage(stage);
   await checkDailyLimit(id);
   const waiting = await prisma.gsDuelMaths.findMany({
-    where: { ...joinableWhere(programme, id), stage: level.stage },
+    where: { ...joinableWhere(programme, id), stage: level },
     orderBy: { createdAt: "asc" },
     take: 5,
     select: { id: true },
@@ -206,7 +211,7 @@ export async function rematch(studentId: number, programme: string, duelId: bigi
   const opponent = duel?.players.find((p) => p.studentId !== id);
   if (!duel || !opponent) throw new DuelError("There is no one to play a rematch with", 404);
   await checkDailyLimit(id);
-  return createDuel("friend", programme, stageOf(duel), [id, opponent.studentId]);
+  return createDuel("friend", programme, checkedStage(duel.stage), [id, opponent.studentId]);
 }
 
 export interface StagePlayer {
@@ -230,7 +235,7 @@ export async function stagePlayers(
   stage: string,
   search = ""
 ): Promise<StagePlayer[]> {
-  const level = checkedStage(stage).stage;
+  const level = checkedStage(stage);
   const q = search.trim().slice(0, 20);
   const nameMatch = q ? { contains: q, mode: "insensitive" as const } : undefined;
   const me = BigInt(studentId);
@@ -294,7 +299,7 @@ export async function challengePlayer(studentId: number, programme: string, stag
   const shared = await prisma.gsDuelMaths.findFirst({
     where: {
       status: "open",
-      stage: level.stage,
+      stage: level,
       expiresAt: { gt: new Date() },
       AND: [{ players: { some: { studentId: me } } }, { players: { some: { studentId: them } } }],
     },
@@ -304,7 +309,7 @@ export async function challengePlayer(studentId: number, programme: string, stag
 
   await checkDailyLimit(me);
   const waiting = await prisma.gsDuelMaths.findMany({
-    where: { ...joinableWhere(programme, me), stage: level.stage, createdBy: them },
+    where: { ...joinableWhere(programme, me), stage: level, createdBy: them },
     orderBy: { createdAt: "asc" },
     take: 3,
     select: { id: true },
@@ -390,6 +395,7 @@ async function seatFor(duelId: bigint, studentId: number) {
           expiresAt: true,
           stage: true,
           seed: true,
+          generatorVersion: true,
           questionCount: true,
           questionSeconds: true,
         },
@@ -420,7 +426,7 @@ export async function nextQuestion(duelId: bigint, studentId: number): Promise<N
   if (!seat) throw new DuelError("You are not in this duel", 404);
   if (seat.finishedAt || seat.duel.status !== "open") return { state: "finished" };
 
-  const questions = questionsOf(seat.duel);
+  const questions = await questionsOf(seat.duel);
   const total = seat.duel.questionCount;
   const questionMs = seat.duel.questionSeconds * 1000;
   const now = Date.now();
@@ -489,10 +495,10 @@ export async function answerQuestion(
   const elapsed = now.getTime() - open.servedAt.getTime();
   const timedOut = elapsed > questionMs + GRACE_MS;
   const chosen = timedOut ? null : normaliseOption(typeof option === "string" ? option : null);
-  const question = questionsOf(seat.duel)[order - 1];
+  const question = (await questionsOf(seat.duel))[order - 1];
   const isCorrect = chosen !== null && chosen === question?.correct;
   const timeMs = Math.min(elapsed, questionMs);
-  const points = isCorrect ? BASE_POINTS + mathsSpeedBonus(stageOf(seat.duel), elapsed) : 0;
+  const points = isCorrect ? BASE_POINTS + mathsSpeedBonus(await stageOf(seat.duel), elapsed) : 0;
 
   // Only the first answer counts, even if two arrive together.
   const { count } = await prisma.gsDuelMathsAnswer.updateMany({
@@ -590,6 +596,7 @@ export async function duelView(duelId: bigint, studentId: number) {
       kind: true,
       stage: true,
       seed: true,
+      generatorVersion: true,
       status: true,
       expiresAt: true,
       questionCount: true,
@@ -623,7 +630,7 @@ export async function duelView(duelId: bigint, studentId: number) {
       select: { questionOrder: true, chosenOption: true, isCorrect: true },
     });
     const byOrder = new Map(answers.map((a) => [a.questionOrder, a]));
-    const questions = questionsOf(duel);
+    const questions = await questionsOf(duel);
     const textOf = (q: MathsDuelQuestion, letter: string | null) =>
       letter ? (q.options["ABCDE".indexOf(letter)] ?? null) : null;
     // Every question not answered right, including any never reached.

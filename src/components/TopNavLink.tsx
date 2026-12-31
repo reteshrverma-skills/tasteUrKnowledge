@@ -12,7 +12,7 @@ const ACCENTS = {
  * One item of a top bar (student, parent). The bars live in layouts and stay
  * mounted between pages, so the active item is worked out here from the
  * address: `match` is a path prefix, or the exact path when `exact` is set;
- * `alsoMatch` is a further path prefix that highlights it too.
+ * `alsoMatch` is a further path prefix, or several, that highlights it too.
  * Leave `match` out for an item that is never highlighted.
  * `accent` gives an item its own colour so it stands out: warm (the duels) or
  * blue (Clock).
@@ -29,7 +29,7 @@ export function TopNavLink({
   href: string;
   label: string;
   match?: string;
-  alsoMatch?: string;
+  alsoMatch?: string | string[];
   exact?: boolean;
   accent?: keyof typeof ACCENTS;
   children: React.ReactNode;
@@ -37,7 +37,7 @@ export function TopNavLink({
   const pathname = usePathname();
   const active =
     (match !== undefined && (exact ? pathname === match : pathname.startsWith(match))) ||
-    (alsoMatch !== undefined && pathname.startsWith(alsoMatch));
+    (alsoMatch !== undefined && [alsoMatch].flat().some((prefix) => pathname.startsWith(prefix)));
   return (
     <Link
       href={href}

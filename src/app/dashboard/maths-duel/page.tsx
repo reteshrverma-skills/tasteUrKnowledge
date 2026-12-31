@@ -2,7 +2,8 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { getSession } from "@/lib/auth";
 import { BASE_POINTS, DAILY_DUEL_LIMIT, MAX_BONUS, mathsDuelStages, myDuels, waitingByStage, type DuelListState } from "@/lib/maths-duel";
-import { MATHS_DUEL_STAGES, QUESTION_COUNT, QUESTION_PLAN } from "@/lib/maths-duel-config";
+import { KIND_NAMES, planTotal, QUESTION_KINDS } from "@/lib/maths-duel-config";
+import { latestRules } from "@/lib/maths-duel-rules";
 import { DuelStart } from "../word-duel/DuelStart";
 import { ReleaseButton } from "../word-duel/ReleaseButton";
 
@@ -33,11 +34,13 @@ export default async function MathsDuelPage() {
     );
   }
 
-  const [waiting, { record, duels }] = await Promise.all([
+  const [waiting, { record, duels }, { rules }] = await Promise.all([
     waitingByStage(session.programme, session.userId),
     myDuels(session.userId),
+    latestRules(),
   ]);
-  const p = QUESTION_PLAN;
+  const questionCount = planTotal(rules.plan);
+  const kinds = QUESTION_KINDS.filter((k) => rules.plan[k] > 0).map((k) => `${KIND_NAMES[k].toLowerCase()} (${rules.plan[k]})`);
 
   return (
     <div className="min-h-screen bg-ground">
@@ -45,8 +48,7 @@ export default async function MathsDuelPage() {
         <div className="card p-5">
           <h1 className="font-display text-xl font-semibold text-ink">Maths Duel</h1>
           <p className="mt-1 text-sm text-ink-soft">
-            Challenge another student to {QUESTION_COUNT} quick-fire questions: {p.multiply} multiplication,{" "}
-            {p.divide} division, {p.square} squares, {p.cube} cube and {p.squareRoot} square root. You each play in your
+            Challenge another student to {questionCount} quick-fire {questionCount === 1 ? "question" : "questions"}: {kinds.join(", ")}. You each play in your
             own time. Faster right answers score more points.
           </p>
         </div>
@@ -71,7 +73,7 @@ export default async function MathsDuelPage() {
                 <strong className="text-poor">Wrong answer or time&apos;s up: 0 points.</strong>
               </li>
               <li>
-                Best possible score: <strong className="text-ink">{QUESTION_COUNT * (BASE_POINTS + MAX_BONUS)}</strong>.
+                Best possible score: <strong className="text-ink">{questionCount * (BASE_POINTS + MAX_BONUS)}</strong>.
                 Highest points wins; if points are equal, the faster total time wins.
               </li>
             </ul>
@@ -86,7 +88,7 @@ export default async function MathsDuelPage() {
                   </tr>
                 </thead>
                 <tbody className="text-ink-soft">
-                  {MATHS_DUEL_STAGES.map((s) => (
+                  {rules.stages.map((s) => (
                     <tr key={s.stage} className="border-t border-line">
                       <td className="py-1 pr-3 text-ink">{s.stage}</td>
                       <td className="py-1 pr-3">2 – {s.tableMax}</td>
