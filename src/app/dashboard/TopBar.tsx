@@ -3,6 +3,7 @@ import { studentCallName } from "@/lib/nickname-rules";
 import { BrandLogo } from "@/components/BrandLogo";
 import { LogoutButton } from "@/components/LogoutButton";
 import { getSession } from "@/lib/auth";
+import { mockMenuOpen } from "@/lib/mock-menu";
 import { prisma } from "@/lib/prisma";
 import { isSeniorStudent } from "@/lib/student-account";
 import { TopNavLink as NavLink } from "@/components/TopNavLink";
@@ -26,6 +27,7 @@ export async function StudentTopBar() {
     : null;
   const initial = (profile ? studentCallName(profile) : "S").charAt(0).toUpperCase();
   const senior = isSeniorStudent(session);
+  const mockOpen = !senior && (await mockMenuOpen(session));
 
   return (
     <nav className="sticky top-0 z-10 bg-surface border-b border-line">
@@ -50,7 +52,7 @@ export async function StudentTopBar() {
               <path d="M4 5.5C6 4.5 9 4.5 12 6c3-1.5 6-1.5 8-.5v13c-2-1-5-1-8 .5-3-1.5-6-1.5-8-.5v-13ZM12 6v13" />
             </NavLink>
           ) : (
-            <NavLink href="/dashboard/mock-tests" label="Mock Test" match="/dashboard/mock-tests">
+            <NavLink href="/dashboard/mock-tests" label="Mock Test" match="/dashboard/mock-tests" disabled={!mockOpen}>
               <path d="M9 4h6v2.5H9zM9 5H6v15h12V5h-3M9 11h6M9 15h4" />
             </NavLink>
           )}

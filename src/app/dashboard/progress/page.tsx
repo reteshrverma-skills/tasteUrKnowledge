@@ -2,6 +2,7 @@ import Link from "next/link";
 import { LIVE_TEST } from "@/lib/student-papers";
 import { redirect } from "next/navigation";
 import { getSession } from "@/lib/auth";
+import { mockMenuOpen } from "@/lib/mock-menu";
 import { prisma } from "@/lib/prisma";
 import { isSeniorStudent } from "@/lib/student-account";
 import { DEFAULT_PROGRAMME, programmeOf } from "@/lib/programme";
@@ -130,7 +131,11 @@ async function GrammarProgress({
   session: NonNullable<Awaited<ReturnType<typeof getSession>>>;
   tab: "practice" | "mock";
 }) {
-  const [daily, mocks] = await Promise.all([dailyProgress(session.userId), mockResults(session.userId)]);
+  const [daily, mocks, menuOpen] = await Promise.all([
+    dailyProgress(session.userId),
+    mockResults(session.userId),
+    mockMenuOpen(session),
+  ]);
   return (
     <div className="min-h-screen bg-ground">
       <main className="max-w-[1200px] mx-auto px-4 sm:px-6 py-6">
@@ -143,7 +148,7 @@ async function GrammarProgress({
               ))}
             </div>
           }
-          mock={<MockResults results={mocks} />}
+          mock={<MockResults results={mocks} menuOpen={menuOpen} />}
         />
       </main>
     </div>

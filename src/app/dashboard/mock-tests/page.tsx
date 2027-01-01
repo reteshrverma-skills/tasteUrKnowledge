@@ -1,6 +1,7 @@
 import { redirect } from "next/navigation";
 import { getSession } from "@/lib/auth";
 import { DEFAULT_PROGRAMME, programmeOf } from "@/lib/programme";
+import { mockMenuOpen } from "@/lib/mock-menu";
 import { studentMockPapers } from "@/lib/mock-test";
 import { MockTestsPanel } from "../MockTestsPanel";
 
@@ -14,6 +15,7 @@ export default async function MockTestsPage() {
   if (!session) redirect("/login");
   const programme = programmeOf(session);
   if (programme !== DEFAULT_PROGRAMME) redirect("/dashboard");
+  if (!(await mockMenuOpen(session))) redirect("/dashboard");
 
   const papers = await studentMockPapers(session.userId, programme);
 
