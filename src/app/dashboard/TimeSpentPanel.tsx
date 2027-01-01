@@ -35,8 +35,9 @@ export function TimeSpentPanel({
   styles: Record<string, SubjectStyle>;
 }) {
   const totals = PERIODS.map((p) => SUBJECTS.reduce((n, s) => n + time[p.key][s.name], 0));
-  // Bars are scaled against the month, so the three periods compare at a glance.
-  const most = Math.max(...SUBJECTS.map((s) => time.month[s.name]), 1);
+  // Bars share one scale, the longest time in any period, so they compare at a glance.
+  // Early in a month the week can be longer than the month: it began in the last one.
+  const most = Math.max(...PERIODS.flatMap((p) => SUBJECTS.map((s) => time[p.key][s.name])), 1);
 
   return (
     <>

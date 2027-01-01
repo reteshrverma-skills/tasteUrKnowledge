@@ -5,6 +5,7 @@ import {
   dragMinuteHand,
   hourAngle,
   minuteAngle,
+  shiftTime,
   stepMinuteHand,
   timeInWords,
 } from "@/lib/clock-time";
@@ -50,6 +51,17 @@ describe("learning clock", () => {
     expect(clockParts(at(15, 45), true).hour).toBe("15");
     expect(clockParts(at(0, 5), false)).toEqual({ hour: "12", minute: "05", period: "AM" });
     expect(clockParts(at(0, 5), true).hour).toBe("00");
+  });
+
+  it("adds and takes away time, and says when the day changes", () => {
+    expect(shiftTime(at(9), 15)).toEqual({ time: at(9, 15), day: null });
+    expect(shiftTime(at(9), -15)).toEqual({ time: at(8, 45), day: null });
+    expect(shiftTime(at(11, 45), 30)).toEqual({ time: at(12, 15), day: null });
+    expect(shiftTime(at(23, 45), 15)).toEqual({ time: at(0), day: "next day" });
+    expect(shiftTime(at(0), -5)).toEqual({ time: at(23, 55), day: "day before" });
+    expect(shiftTime(at(9), 1440)).toEqual({ time: at(9), day: "next day" });
+    expect(shiftTime(at(22), 1440 + 180)).toEqual({ time: at(1), day: "2 days later" });
+    expect(shiftTime(at(9), -2 * 1440)).toEqual({ time: at(9), day: "2 days before" });
   });
 
   it("says the time in words", () => {

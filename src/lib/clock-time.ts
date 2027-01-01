@@ -18,6 +18,19 @@ function shortestTurn(from: number, to: number, size: number): number {
 
 export const addMinutes = (time: number, minutes: number) => wrap(time + minutes, DAY);
 
+/** "next day", "2 days later", "day before", "2 days before"; null for the same day. */
+function dayInWords(days: number): string | null {
+  if (days === 0) return null;
+  if (days === 1) return "next day";
+  if (days === -1) return "day before";
+  return `${Math.abs(days)} days ${days > 0 ? "later" : "before"}`;
+}
+
+/** Time added or taken away (negative), and which day that lands on if not the same one. */
+export function shiftTime(time: number, minutes: number) {
+  return { time: addMinutes(time, minutes), day: dayInWords(Math.floor((time + minutes) / DAY)) };
+}
+
 /** Degrees clockwise from 12. The hour hand creeps on as the minutes pass. */
 export const minuteAngle = (time: number) => (time % 60) * 6;
 export const hourAngle = (time: number) => (time % 720) / 2;
@@ -50,6 +63,15 @@ export function clockParts(time: number, twentyFourHour: boolean) {
     minute: two(time % 60),
     period: hour < 12 ? ("AM" as const) : ("PM" as const),
   };
+}
+
+export const count = (n: number, unit: string) => `${n} ${unit}${n === 1 ? "" : "s"}`;
+
+/** "1 hour 15 minutes". */
+export function amountInWords(minutes: number): string {
+  const h = Math.floor(minutes / 60);
+  const m = minutes % 60;
+  return [h && count(h, "hour"), m && count(m, "minute")].filter(Boolean).join(" ");
 }
 
 const NUMBERS = [
